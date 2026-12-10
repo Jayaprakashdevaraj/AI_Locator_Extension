@@ -1,0 +1,99 @@
+import { randomUUID } from 'node:crypto';
+import Fastify, { type FastifyInstance } from 'fastify';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import type { CompanionConfig } from './config.js';
+import { AppError } from './errors.js';
+import { registerErrorHandling } from './http/error-handler.js';
+import { registerSettingsRoutes } from './routes/settings-routes.js';
+import { registerSystemRoutes } from './routes/system-routes.js';
+import { registerSecurityGuards } from './security/guards.js';
+import { createTokenVerifier } from './security/token-store.js';
+import { SettingsService } from './settings/settings-service.js';
+
+export interface BuildAppOptions {
+  config: CompanionConfig;
+  token: string;
+  /** Disable request logging (tests). */
+  logger?: boolean;
+}
+
+/** Paths and header names whose values must never reach the logs. */
+export const LOG_REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'headers.authorization',
+  '*.apiKey',
+  '*.token',
+  '*.password',
+  '*.secret',
+];
+
+export async function buildApp({
+  config,
+  token,
+  logger = true,
+}: BuildAppOptions): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: logger
+      ? { level: config.logLevel, redact: { paths: LOG_REDACT_PATHS, censor: '[REDACTED]' } }
+      : false,
+    bodyLimit: config.bodyLimitBytes,
+    genReqId: () => randomUUID(),
+    requestIdHeader: false, // never trust a client-supplied request id
+    trustProxy: false,
+    return503OnClosing: true,
+    routerOptions: { caseSensitive: true, ignoreTrailingSlash: false },
+  });
+
+  registerErrorHandling(app);
+
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+    },
+    hsts: false, // loopback HTTP only; HSTS is meaningless here
+    crossOriginResourcePolicy: { policy: 'same-origin' },
+  });
+
+  // Host + Origin allow-lists run first (root onRequest hooks run before route-level hooks).
+  registerSecurityGuards(app, {
+    port: config.port,
+    allowedOrigins: config.allowedOrigins,
+    verifyToken: createTokenVerifier(token),
+  });
+
+  await app.register(cors, {
+    origin: [...config.allowedOrigins],
+    methods: ['GET', 'PUT'],
+    allowedHeaders: ['authorization', 'content-type', 'if-match'],
+    exposedHeaders: ['etag', 'x-request-id'],
+    credentials: false,
+    maxAge: 600,
+    strictPreflight: true,
+  });
+
+  await app.register(rateLimit, {
+    global: true,
+    max: config.rateLimitMax,
+    timeWindow: '1 minute',
+    errorResponseBuilder: () =>
+      new AppError(429, 'SECURITY_RATE_LIMITED', 'Too many requests, retry later'),
+  });
+
+  app.addHook('onSend', async (request, reply) => {
+    void reply.header('x-request-id', request.id);
+    void reply.header('cache-control', 'no-store');
+  });
+
+  // Only JSON bodies are accepted (Fastify default parsers: JSON + text/plain). Remove text/plain.
+  app.removeContentTypeParser('text/plain');
+
+  const settings = new SettingsService(config.dataDir, app.log);
+  registerSystemRoutes(app);
+  registerSettingsRoutes(app, settings);
+
+  return app;
+}

@@ -1,0 +1,5 @@
+node_modules
+dist
+coverage
+package-lock.json
+AI_Locator_Generator_Extension_Architecture.md

@@ -1,0 +1,603 @@
+{
+  "info": {
+    "name": "AI Locator Companion - Phase 0",
+    "description": "Run `npm run companion:token` and paste the value into the collection variable `token`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:47615/api/v1"
+    },
+    {
+      "key": "token",
+      "value": "PASTE_TOKEN_HERE"
+    }
+  ],
+  "item": [
+    {
+      "name": "Positive",
+      "item": [
+        {
+          "name": "1. Health (public)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "2. System info",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/system/info",
+              "host": ["{{baseUrl}}"],
+              "path": ["system", "info"]
+            }
+          }
+        },
+        {
+          "name": "3. Get settings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('etag', pm.response.headers.get('ETag'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings"]
+            }
+          }
+        },
+        {
+          "name": "4. Update settings (If-Match)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\"\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Negative / Security",
+      "item": [
+        {
+          "name": "N1. No token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('error code is SECURITY_UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('SECURITY_UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/system/info",
+              "host": ["{{baseUrl}}"],
+              "path": ["system", "info"]
+            }
+          }
+        },
+        {
+          "name": "N2. Wrong token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "wrong-token",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/system/info",
+              "host": ["{{baseUrl}}"],
+              "path": ["system", "info"]
+            }
+          }
+        },
+        {
+          "name": "N3. Unknown field apiKey -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_INVALID_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_INVALID_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\"\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  },\n  \"apiKey\": \"sk-test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N4. Invalid enum -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"defaults\": {\n    \"language\": \"cobol\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\"\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N5. Same primary/secondary -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"groq\",\n    \"secondaryProvider\": \"groq\",\n    \"costPreference\": \"balanced\"\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N6. Malformed JSON -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"defaults\": ",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N7. Text body -> 415",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 415', () => pm.response.to.have.status(415));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "hello",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N8. Stale If-Match -> 412",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 412', () => pm.response.to.have.status(412));",
+                  "pm.test('error code is VALIDATION_PRECONDITION_FAILED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_PRECONDITION_FAILED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "\"0\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\"\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N9. Foreign Host header -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('error code is SECURITY_FORBIDDEN_HOST', () => pm.expect(pm.response.json().error.code).to.eql('SECURITY_FORBIDDEN_HOST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Host",
+                "value": "evil.example:47615"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "N10. Website Origin -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('error code is SECURITY_FORBIDDEN_ORIGIN', () => pm.expect(pm.response.json().error.code).to.eql('SECURITY_FORBIDDEN_ORIGIN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "https://evil.example"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "N11. Unknown route -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is SYSTEM_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('SYSTEM_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/does-not-exist",
+              "host": ["{{baseUrl}}"],
+              "path": ["does-not-exist"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

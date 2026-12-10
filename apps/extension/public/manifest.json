@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "AI Locator Generator",
+  "version": "0.1.0",
+  "description": "Inspect elements, rank reliable locators and generate project-aware automation code.",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel", "activeTab", "scripting"],
+  "host_permissions": ["http://127.0.0.1:47615/*"],
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "Open AI Locator Generator"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' http://127.0.0.1:47615"
+  }
+}

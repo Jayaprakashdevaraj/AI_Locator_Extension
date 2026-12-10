@@ -1,0 +1,45 @@
+# ---- Dependencies -------------------------------------------------------------
+node_modules/
+
+# ---- Build / test output -----------------------------------------------------
+dist/
+coverage/
+*.tsbuildinfo
+
+# ---- Environment & secrets (never commit) ------------------------------------
+.env
+.env.*
+!.env.example
+auth-token
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+
+# Postman environment/global exports can contain real tokens
+*.postman_environment.json
+*.postman_globals.json
+
+# ---- Packaged extension artifacts --------------------------------------------
+*.crx
+*.zip
+
+# ---- Logs & temp -------------------------------------------------------------
+*.log
+npm-debug.log*
+*.tmp
+
+# ---- OS files ----------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Editors / IDEs ----------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+
+# ---- Local AI assistant settings ---------------------------------------------
+.claude/settings.local.json

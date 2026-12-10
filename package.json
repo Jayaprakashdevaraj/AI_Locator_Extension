@@ -1,0 +1,41 @@
+{
+  "name": "ai-locator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered locator identification and automation code generator (browser extension + local companion API).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build -w @ai-locator/shared",
+    "build": "npm run build:shared && npm run build -w @ai-locator/companion && npm run build -w @ai-locator/extension",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "lint": "npm run build:shared && eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run build:shared && npm run test --workspaces --if-present",
+    "audit:deps": "npm audit --audit-level=moderate",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build && npm run audit:deps",
+    "companion:dev": "npm run build:shared && npm run dev -w @ai-locator/companion",
+    "companion:start": "npm run build:shared && npm run build -w @ai-locator/companion && npm run start -w @ai-locator/companion",
+    "companion:token": "npm run token -w @ai-locator/companion"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "26.6.10",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}
