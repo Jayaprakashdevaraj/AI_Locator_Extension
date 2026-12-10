@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>AI Locator - Phase 1 test page</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 24px;
+        max-width: 900px;
+      }
+      section {
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 16px;
+      }
+      h2 {
+        font-size: 1rem;
+        margin-top: 0;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      iframe {
+        width: 100%;
+        height: 90px;
+        border: 1px dashed #999;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Phase 1 test page</h1>
+    <p>
+      Each section exercises one inspection case. Expected results are described in the section.
+    </p>
+
+    <section id="case-login">
+      <h2>1. Login form (normal DOM + sensitive values)</h2>
+      <p>Password, username and hidden token values must show as <code>[REDACTED]</code>.</p>
+      <form id="login-form" action="/login" onsubmit="return false;">
+        <div class="row">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" value="john.doe@example.com" />
+        </div>
+        <div class="row">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" value="SuperSecret123!" />
+        </div>
+        <input type="hidden" name="csrf_token" value="a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4" />
+        <div class="row">
+          <button
+            id="loginBtn"
+            class="btn primary"
+            type="submit"
+            data-testid="login-submit"
+            onclick="alert('page click handler ran')"
+          >
+            Login
+          </button>
+          <a id="forgot" href="/reset?token=abc123XYZ&amp;lang=en">Forgot password?</a>
+        </div>
+      </form>
+      <p>Clicking <b>Login</b> while inspecting must NOT show the page alert.</p>
+    </section>
+
+    <section id="case-dynamic">
+      <h2>2. Dynamic / generated attributes</h2>
+      <div class="row">
+        <button id="btn-8f3a9c2e7d41b6a0f9e2c3d4b5a69788" class="css-1x9k2qz">Generated id</button>
+        <button data-session-id="s-77" aria-label="Save draft">Save</button>
+      </div>
+    </section>
+
+    <section id="case-repeated">
+      <h2>3. Repeated elements (multi-select / area select)</h2>
+      <ul id="items" class="row" style="list-style: none; padding: 0">
+        <li><button class="item-btn">Item 1</button></li>
+        <li><button class="item-btn">Item 2</button></li>
+        <li><button class="item-btn">Item 3</button></li>
+      </ul>
+      <p>Shift+click several items, or Alt+drag around all three.</p>
+    </section>
+
+    <section id="case-shadow">
+      <h2>4. Shadow DOM</h2>
+      <p>
+        Open root: inner button is selectable and shows a shadow path. Closed root: only the host is
+        selectable.
+      </p>
+      <div class="row">
+        <open-widget id="open-host"></open-widget>
+        <nested-outer id="nested-host"></nested-outer>
+        <closed-widget id="closed-host"></closed-widget>
+      </div>
+    </section>
+
+    <section id="case-frames">
+      <h2>5. Frames</h2>
+      <p>
+        Same-origin frame: reported "accessible". Cross-origin frame (localhost:8081): reported
+        "inaccessible".
+      </p>
+      <iframe
+        id="same-origin-frame"
+        name="sameFrame"
+        src="/frame-content.html"
+        title="Same-origin frame"
+      ></iframe>
+      <iframe
+        id="cross-origin-frame"
+        name="crossFrame"
+        src="http://localhost:8081/frame-content.html"
+        title="Cross-origin frame"
+      ></iframe>
+    </section>
+
+    <script>
+      class OpenWidget extends HTMLElement {
+        constructor() {
+          super();
+          const root = this.attachShadow({ mode: 'open' });
+          root.innerHTML = '<button id="shadow-btn" part="button">Open shadow button</button>';
+        }
+      }
+      class NestedOuter extends HTMLElement {
+        constructor() {
+          super();
+          const root = this.attachShadow({ mode: 'open' });
+          root.innerHTML = '<nested-inner id="inner-host"></nested-inner>';
+        }
+      }
+      class NestedInner extends HTMLElement {
+        constructor() {
+          super();
+          const root = this.attachShadow({ mode: 'open' });
+          root.innerHTML = '<a id="deep-link" href="#deep">Nested shadow link</a>';
+        }
+      }
+      class ClosedWidget extends HTMLElement {
+        constructor() {
+          super();
+          const root = this.attachShadow({ mode: 'closed' });
+          root.innerHTML = '<button style="padding:6px">Closed shadow button (host only)</button>';
+        }
+      }
+      customElements.define('open-widget', OpenWidget);
+      customElements.define('nested-inner', NestedInner);
+      customElements.define('nested-outer', NestedOuter);
+      customElements.define('closed-widget', ClosedWidget);
+    </script>
+  </body>
+</html>

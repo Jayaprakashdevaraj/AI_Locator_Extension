@@ -1,0 +1,1201 @@
+{
+  "info": {
+    "name": "AI Locator Companion - Phase 1 (DOM inspection)",
+    "description": "Run `npm run companion:token` and paste it into the collection variable `token`. Run the folders in order: requests pass ids to each other via collection variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:47615/api/v1"
+    },
+    {
+      "key": "token",
+      "value": "PASTE_TOKEN_HERE"
+    },
+    {
+      "key": "capturedElements",
+      "value": "[]"
+    },
+    {
+      "key": "inspectionId",
+      "value": ""
+    },
+    {
+      "key": "elementId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. DOM normalize",
+      "item": [
+        {
+          "name": "1.1 Normalize button (role, name, context)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('one measured match', () => pm.expect(r.matchCount).to.eql(1));",
+                  "pm.test('role + accessible name', () => { pm.expect(r.elements[0].role).to.eql('button'); pm.expect(r.elements[0].accessibleName).to.eql('Login'); });",
+                  "pm.test('onclick removed', () => pm.expect(r.elements[0].attributes.onclick).to.be.undefined);",
+                  "pm.test('parent is the form', () => pm.expect(r.elements[0].parentPath[0].attributes.id).to.eql('login-form'));",
+                  "pm.collectionVariables.set('capturedElements', JSON.stringify(r.elements));",
+                  "pm.test('no sensitive value leaked', () => {\n  const body = pm.response.text();\n  ['SuperSecret123!', 'john.doe@example.com', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4', 'abc123XYZ', 'steal()'].forEach((s) => pm.expect(body).to.not.include(s));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dom/normalize",
+              "host": ["{{baseUrl}}"],
+              "path": ["dom", "normalize"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login-form\\\" action=\\\"/login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <label for=\\\"password\\\">Password</label>\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <a id=\\\"reset\\\" href=\\\"/reset?token=abc123XYZ&lang=en\\\">Reset</a>\\n</form>\",\n  \"selector\": \"#loginBtn\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.2 Normalize inputs (values redacted)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('4 matches', () => pm.expect(r.matchCount).to.eql(4));",
+                  "pm.test('all input values redacted', () => r.elements.filter(e => e.tagName === 'input').forEach(e => pm.expect(e.attributes.value).to.eql('[REDACTED]')));",
+                  "pm.test('token query value hidden', () => pm.expect(r.elements[3].attributes.href).to.eql('/reset?token=[REDACTED]&lang=en'));",
+                  "pm.test('no sensitive value leaked', () => {\n  const body = pm.response.text();\n  ['SuperSecret123!', 'john.doe@example.com', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4', 'abc123XYZ', 'steal()'].forEach((s) => pm.expect(body).to.not.include(s));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dom/normalize",
+              "host": ["{{baseUrl}}"],
+              "path": ["dom", "normalize"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login-form\\\" action=\\\"/login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <label for=\\\"password\\\">Password</label>\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <a id=\\\"reset\\\" href=\\\"/reset?token=abc123XYZ&lang=en\\\">Reset</a>\\n</form>\",\n  \"selector\": \"input, #reset\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.3 Scripts in pasted HTML are NOT executed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('text unchanged', () => pm.expect(pm.response.json().elements[0].visibleText).to.eql('safe'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dom/normalize",
+              "host": ["{{baseUrl}}"],
+              "path": ["dom", "normalize"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<div id=\\\"t\\\">safe</div><script>document.getElementById(\\\"t\\\").textContent=\\\"pwned\\\"</script><img src=x onerror=\\\"document.body.innerHTML='pwned'\\\">\",\n  \"selector\": \"#t\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.4 No selector -> first element",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('first element used', () => pm.expect(pm.response.json().elements[0].attributes.id).to.eql('only'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dom/normalize",
+              "host": ["{{baseUrl}}"],
+              "path": ["dom", "normalize"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<button id=\\\"only\\\">Go</button>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.5 Shadow DOM + frame boundaries reported",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('open shadow host detected', () => pm.expect(r.boundaries.shadowHosts.map(h => h.hostTagName + ':' + h.mode)).to.include('my-widget:open'));",
+                  "pm.test('2 frames, sandboxed one inaccessible', () => { pm.expect(r.boundaries.frames).to.have.length(2); pm.expect(r.boundaries.frames[1].status).to.eql('inaccessible'); });",
+                  "pm.test('pasted frame never claimed accessible', () => pm.expect(r.boundaries.frames[0].status).to.eql('unknown'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dom/normalize",
+              "host": ["{{baseUrl}}"],
+              "path": ["dom", "normalize"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<my-widget id=\\\"w\\\"><template shadowrootmode=\\\"open\\\"><button>In shadow</button></template></my-widget><iframe src=\\\"https://other.example/p\\\"></iframe><iframe sandbox src=\\\"/x\\\"></iframe>\",\n  \"selector\": \"my-widget\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.6 Zero matches is a measured result (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('matchCount 0', () => pm.expect(pm.response.json().matchCount).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dom/normalize",
+              "host": ["{{baseUrl}}"],
+              "path": ["dom", "normalize"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login-form\\\" action=\\\"/login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <label for=\\\"password\\\">Password</label>\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <a id=\\\"reset\\\" href=\\\"/reset?token=abc123XYZ&lang=en\\\">Reset</a>\\n</form>\",\n  \"selector\": \".does-not-exist\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Inspection session flow",
+      "item": [
+        {
+          "name": "2.1 Create inspection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('inspectionId', pm.response.json().inspectionId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inspections",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pageOrigin\": \"http://127.0.0.1:8080\",\n  \"label\": \"Postman test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.2 Add captured elements (from 1.1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('1 added', () => pm.expect(r.added).to.have.length(1));",
+                  "pm.collectionVariables.set('elementId', r.added[0].elementId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}/elements",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}", "elements"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"elements\": {{capturedElements}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.3 Add same element again -> duplicate skipped",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('duplicate skipped', () => pm.expect(pm.response.json().duplicatesSkipped).to.have.length(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}/elements",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}", "elements"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"elements\": {{capturedElements}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.4 Add tampered element -> re-redacted server-side",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}/elements",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}", "elements"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"elements\": [\n    {\n      \"captureId\": \"{{$guid}}\",\n      \"source\": \"live-page\",\n      \"tagName\": \"input\",\n      \"nthOfType\": 1,\n      \"inputType\": \"password\",\n      \"attributes\": {\n        \"id\": \"pwd\",\n        \"value\": \"hunter2\",\n        \"data-auth-token\": \"xyz\",\n        \"onclick\": \"steal()\"\n      },\n      \"visibleText\": \"mail me at bob@example.com\",\n      \"parentPath\": [],\n      \"siblingSummary\": [],\n      \"framePath\": [],\n      \"shadowPath\": [],\n      \"hostsOpenShadowRoot\": false,\n      \"warnings\": [],\n      \"redactions\": [],\n      \"capturedAt\": \"2026-12-10T10:00:00.000Z\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.5 Get inspection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 elements', () => pm.expect(pm.response.json().elements).to.have.length(2));",
+                  "pm.test('tampered values removed', () => { const b = pm.response.text(); ['hunter2', 'bob@example.com', 'steal()'].forEach(s => pm.expect(b).to.not.include(s)); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.6 Remove one element",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}/elements/{{elementId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}", "elements", "{{elementId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.7 Remove it again -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is INSPECT_ELEMENT_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('INSPECT_ELEMENT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}/elements/{{elementId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}", "elements", "{{elementId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.8 Delete inspection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.9 Get deleted inspection -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is INSPECT_SESSION_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('INSPECT_SESSION_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Negative / security",
+      "item": [
+        {
+          "name": "N1. No token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('error code is SECURITY_UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('SECURITY_UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dom/normalize",
+              "host": ["{{baseUrl}}"],
+              "path": ["dom", "normalize"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<p></p>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N2. Invalid CSS selector -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is DOM_INVALID_SELECTOR', () => pm.expect(pm.response.json().error.code).to.eql('DOM_INVALID_SELECTOR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dom/normalize",
+              "host": ["{{baseUrl}}"],
+              "path": ["dom", "normalize"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<p></p>\",\n  \"selector\": \"div[\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N3. HTML over 500,000 chars -> 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.collectionVariables.set('bigHtml', 'x'.repeat(500001));"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_INVALID_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_INVALID_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dom/normalize",
+              "host": ["{{baseUrl}}"],
+              "path": ["dom", "normalize"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"html\": \"{{bigHtml}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N4. More than 50,000 elements -> 422",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.collectionVariables.set('manyElements', '<i></i>'.repeat(50001));"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('error code is DOM_TOO_COMPLEX', () => pm.expect(pm.response.json().error.code).to.eql('DOM_TOO_COMPLEX'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dom/normalize",
+              "host": ["{{baseUrl}}"],
+              "path": ["dom", "normalize"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"html\": \"{{manyElements}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N5. Unknown field -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_INVALID_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_INVALID_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dom/normalize",
+              "host": ["{{baseUrl}}"],
+              "path": ["dom", "normalize"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<p></p>\",\n  \"runScripts\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N6. pageOrigin with path / javascript: -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inspections",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pageOrigin\": \"javascript:alert(1)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N7. Malformed inspection id -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/abc",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "abc"]
+            }
+          }
+        },
+        {
+          "name": "N8. Unknown inspection id -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is INSPECT_SESSION_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('INSPECT_SESSION_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{$guid}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{$guid}}"]
+            }
+          }
+        },
+        {
+          "name": "N9. (setup) Create inspection for N10-N11",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('inspectionId', pm.response.json().inspectionId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inspections",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N10. ...add invalid element -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_INVALID_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_INVALID_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}/elements",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}", "elements"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"elements\": [\n    {\n      \"captureId\": \"{{$guid}}\",\n      \"source\": \"live-page\",\n      \"tagName\": \"<script>\",\n      \"nthOfType\": 1,\n      \"inputType\": \"password\",\n      \"attributes\": {\n        \"id\": \"pwd\",\n        \"value\": \"hunter2\",\n        \"data-auth-token\": \"xyz\",\n        \"onclick\": \"steal()\"\n      },\n      \"visibleText\": \"mail me at bob@example.com\",\n      \"parentPath\": [],\n      \"siblingSummary\": [],\n      \"framePath\": [],\n      \"shadowPath\": [],\n      \"hostsOpenShadowRoot\": false,\n      \"warnings\": [],\n      \"redactions\": [],\n      \"capturedAt\": \"2026-12-10T10:00:00.000Z\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N11. Empty elements array -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}/elements",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}", "elements"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"elements\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

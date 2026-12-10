@@ -1,58 +1,51 @@
 import { useState } from 'react';
+import { InspectionToolbar } from '../components/InspectionToolbar';
+import { ManualHtmlPanel } from '../components/ManualHtmlPanel';
+import { SelectedElements } from '../components/SelectedElements';
 import { StatusLine, type Status } from '../components/StatusLine';
 import { checkPageConnection, pingServiceWorker } from '../lib/messaging';
+import { useInspection } from '../state/useInspection';
 
 export function CodeGenerator(): React.JSX.Element {
-  const [swStatus, setSwStatus] = useState<Status>({ kind: 'idle' });
-  const [pageStatus, setPageStatus] = useState<Status>({ kind: 'idle' });
+  const api = useInspection();
+  const [diag, setDiag] = useState<Status>({ kind: 'idle' });
 
-  const onPingServiceWorker = async (): Promise<void> => {
-    setSwStatus({ kind: 'busy' });
-    const result = await pingServiceWorker();
-    setSwStatus(
-      result.ok
-        ? { kind: 'success', text: `Service worker OK (contract ${result.data.contractVersion})` }
-        : { kind: 'error', code: result.error.code, text: result.error.message },
-    );
-  };
-
-  const onCheckPage = async (): Promise<void> => {
-    setPageStatus({ kind: 'busy' });
-    const result = await checkPageConnection();
-    setPageStatus(
-      result.ok
+  const runDiagnostics = async (): Promise<void> => {
+    setDiag({ kind: 'busy' });
+    const sw = await pingServiceWorker();
+    if (!sw.ok) {
+      setDiag({ kind: 'error', code: sw.error.code, text: sw.error.message });
+      return;
+    }
+    const page = await checkPageConnection();
+    setDiag(
+      page.ok
         ? {
             kind: 'success',
-            text: `Page agent connected (document ${result.data.documentReadyState}, top frame: ${String(result.data.isTopFrame)})`,
+            text: `Service worker OK (contract ${sw.data.contractVersion}); page agent connected.`,
           }
-        : { kind: 'error', code: result.error.code, text: result.error.message },
+        : { kind: 'error', code: page.error.code, text: page.error.message },
     );
   };
 
   return (
     <div className="page">
-      <section className="card">
-        <h2>Inspection</h2>
-        <p className="muted">
-          Element picker, locator candidates and code generation arrive in Phases 1–4.
-        </p>
-      </section>
-
-      <section className="card">
-        <h2>Diagnostics</h2>
+      <InspectionToolbar api={api} />
+      <SelectedElements api={api} />
+      <ManualHtmlPanel
+        onAdd={(result) => {
+          api.addElements(result.elements);
+        }}
+      />
+      <details className="card">
+        <summary>Diagnostics</summary>
         <div className="row">
-          <button type="button" onClick={() => void onPingServiceWorker()}>
-            Ping service worker
+          <button type="button" onClick={() => void runDiagnostics()}>
+            Run connection checks
           </button>
         </div>
-        <StatusLine status={swStatus} />
-        <div className="row">
-          <button type="button" onClick={() => void onCheckPage()}>
-            Test page connection
-          </button>
-        </div>
-        <StatusLine status={pageStatus} />
-      </section>
+        <StatusLine status={diag} />
+      </details>
     </div>
   );
 }

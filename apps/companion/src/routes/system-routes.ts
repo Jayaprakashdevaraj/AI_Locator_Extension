@@ -21,7 +21,7 @@ export function registerSystemRoutes(app: FastifyInstance): void {
       version: COMPANION_VERSION,
       contractVersion: CONTRACT_VERSION,
       uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
-      capabilities: ['settings'],
+      capabilities: ['settings', 'dom-normalize', 'inspections'],
     };
   });
 }

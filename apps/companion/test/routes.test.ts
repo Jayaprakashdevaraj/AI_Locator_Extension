@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ApiErrorResponseSchema,
+  CONTRACT_VERSION,
   DEFAULT_SETTINGS,
   SettingsResponseSchema,
   SystemInfoResponseSchema,
@@ -45,7 +46,7 @@ describe('GET /api/v1/system/info', () => {
     });
     expect(res.statusCode).toBe(200);
     const body = SystemInfoResponseSchema.parse(res.json());
-    expect(body.contractVersion).toBe('1.0.0');
+    expect(body.contractVersion).toBe(CONTRACT_VERSION);
   });
 });
 

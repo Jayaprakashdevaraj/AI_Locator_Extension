@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../src/app.js';
+import { buildApp, type BuildAppOptions } from '../src/app.js';
 import type { CompanionConfig } from '../src/config.js';
 
 export const TEST_PORT = 47615;
@@ -18,6 +18,7 @@ export interface TestContext {
 
 export async function createTestApp(
   overrides: Partial<CompanionConfig> = {},
+  extra: Pick<BuildAppOptions, 'inspectionStore'> = {},
 ): Promise<TestContext> {
   const dataDir = await mkdtemp(join(tmpdir(), 'ai-locator-test-'));
   const config: CompanionConfig = {
@@ -30,7 +31,7 @@ export async function createTestApp(
     bodyLimitBytes: 1024 * 1024,
     ...overrides,
   };
-  const app = await buildApp({ config, token: TEST_TOKEN, logger: false });
+  const app = await buildApp({ config, token: TEST_TOKEN, logger: false, ...extra });
   await app.ready();
   return {
     app,

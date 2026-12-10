@@ -1,18 +1,22 @@
 import {
   ContentPingDataSchema,
   messageResultSchema,
+  PickerStateDataSchema,
   SwPingDataSchema,
+  TabContextDataSchema,
   type ContentPingData,
   type MessageResult,
+  type PickerStateData,
   type ServiceWorkerRequest,
   type SwPingData,
+  type TabContextData,
 } from '@ai-locator/shared';
 import type { z } from 'zod';
 
 async function send<T extends z.ZodType>(
   request: ServiceWorkerRequest,
   dataSchema: T,
-): Promise<MessageResult<z.infer<T>>> {
+): Promise<MessageResult<z.output<T>>> {
   try {
     const raw: unknown = await chrome.runtime.sendMessage(request);
     const parsed = messageResultSchema(dataSchema).safeParse(raw);
@@ -39,3 +43,21 @@ export const pingServiceWorker = (): Promise<MessageResult<SwPingData>> =>
 
 export const checkPageConnection = (): Promise<MessageResult<ContentPingData>> =>
   send({ type: 'PAGE_CONNECTION_CHECK' }, ContentPingDataSchema);
+
+export const getTabContext = (): Promise<MessageResult<TabContextData>> =>
+  send({ type: 'GET_TAB_CONTEXT' }, TabContextDataSchema);
+
+export const startInspection = (tabId: number): Promise<MessageResult<PickerStateData>> =>
+  send({ type: 'START_INSPECTION', tabId }, PickerStateDataSchema);
+
+export const stopInspection = (tabId: number): Promise<MessageResult<PickerStateData>> =>
+  send({ type: 'STOP_INSPECTION', tabId }, PickerStateDataSchema);
+
+export const unmarkElement = (
+  tabId: number,
+  captureId: string,
+): Promise<MessageResult<PickerStateData>> =>
+  send({ type: 'UNMARK_ELEMENT', tabId, captureId }, PickerStateDataSchema);
+
+export const clearMarks = (tabId: number): Promise<MessageResult<PickerStateData>> =>
+  send({ type: 'CLEAR_MARKS', tabId }, PickerStateDataSchema);

@@ -1,6 +1,6 @@
 {
   "name": "@ai-locator/shared",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Versioned contracts (types + Zod schemas) shared by the extension and the companion API.",
   "type": "module",

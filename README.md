@@ -26,6 +26,7 @@ Node.js ≥ 22.12 (developed on 24), npm ≥ 10, Chrome ≥ 116.
 | `npm run companion:dev`   | Start the companion with live reload                                     |
 | `npm run companion:token` | Print the bearer token (`-- --rotate` issues a new one)                  |
 | `npm run build`           | Build everything; the extension is written to `apps/extension/dist`      |
+| `npm run fixtures:serve`  | Serve test pages on `127.0.0.1:8080` and `localhost:8081` (cross-origin) |
 
 ## Configuration
 
@@ -38,6 +39,7 @@ Never put secrets in `.env`.
 | Phase | Scope                                                                | Status  |
 | ----- | -------------------------------------------------------------------- | ------- |
 | 0     | Foundation: MV3 skeleton, contracts, companion security baseline, CI | Done    |
-| 1     | DOM inspection                                                       | Planned |
+| 1     | DOM inspection: picker, multi/area select, redaction, manual HTML    | Done    |
+| 2     | Locator generation and validation                                    | Planned |
 
 Security: see [docs/threat-model.md](docs/threat-model.md) and [docs/decisions](docs/decisions).

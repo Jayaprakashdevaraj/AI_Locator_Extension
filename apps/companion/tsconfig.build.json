@@ -7,7 +7,8 @@
     "rootDir": "src",
     "outDir": "dist",
     "sourceMap": true,
-    "noEmit": false
+    "noEmit": false,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
   },
   "include": ["src"]
 }

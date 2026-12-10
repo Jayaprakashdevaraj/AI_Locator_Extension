@@ -3,9 +3,13 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import { INSPECTION_LIMITS } from '@ai-locator/shared';
 import type { CompanionConfig } from './config.js';
 import { AppError } from './errors.js';
 import { registerErrorHandling } from './http/error-handler.js';
+import { InspectionStore } from './inspections/inspection-store.js';
+import { registerDomRoutes } from './routes/dom-routes.js';
+import { registerInspectionRoutes } from './routes/inspection-routes.js';
 import { registerSettingsRoutes } from './routes/settings-routes.js';
 import { registerSystemRoutes } from './routes/system-routes.js';
 import { registerSecurityGuards } from './security/guards.js';
@@ -17,6 +21,8 @@ export interface BuildAppOptions {
   token: string;
   /** Disable request logging (tests). */
   logger?: boolean;
+  /** Injected in tests to control the clock. */
+  inspectionStore?: InspectionStore;
 }
 
 /** Paths and header names whose values must never reach the logs. */
@@ -34,6 +40,7 @@ export async function buildApp({
   config,
   token,
   logger = true,
+  inspectionStore,
 }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger: logger
@@ -67,7 +74,7 @@ export async function buildApp({
 
   await app.register(cors, {
     origin: [...config.allowedOrigins],
-    methods: ['GET', 'PUT'],
+    methods: ['GET', 'PUT', 'POST', 'DELETE'],
     allowedHeaders: ['authorization', 'content-type', 'if-match'],
     exposedHeaders: ['etag', 'x-request-id'],
     credentials: false,
@@ -92,8 +99,20 @@ export async function buildApp({
   app.removeContentTypeParser('text/plain');
 
   const settings = new SettingsService(config.dataDir, app.log);
+  const inspections = inspectionStore ?? new InspectionStore();
+  const sweeper = setInterval(() => {
+    inspections.sweep();
+  }, INSPECTION_LIMITS.sweepIntervalMs);
+  sweeper.unref();
+  app.addHook('onClose', (_instance, done) => {
+    clearInterval(sweeper);
+    done();
+  });
+
   registerSystemRoutes(app);
   registerSettingsRoutes(app, settings);
+  registerDomRoutes(app);
+  registerInspectionRoutes(app, inspections);
 
   return app;
 }

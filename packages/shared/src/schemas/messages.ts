@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { ErrorCodeSchema } from '../errors.js';
+import { DOM_LIMITS } from '../limits.js';
+import { CapturedElementSchema } from './dom.js';
 
 /**
  * Internal extension messaging contracts.
@@ -13,16 +15,44 @@ export const PageConnectionCheckRequestSchema = z
   .object({ type: z.literal('PAGE_CONNECTION_CHECK') })
   .strict();
 
+const TabIdSchema = z.int().nonnegative().max(2_147_483_647);
+
 export const ServiceWorkerRequestSchema = z.discriminatedUnion('type', [
   SwPingRequestSchema,
   PageConnectionCheckRequestSchema,
+  z.strictObject({ type: z.literal('GET_TAB_CONTEXT') }),
+  z.strictObject({ type: z.literal('START_INSPECTION'), tabId: TabIdSchema }),
+  z.strictObject({ type: z.literal('STOP_INSPECTION'), tabId: TabIdSchema }),
+  z.strictObject({ type: z.literal('UNMARK_ELEMENT'), tabId: TabIdSchema, captureId: z.uuid() }),
+  z.strictObject({ type: z.literal('CLEAR_MARKS'), tabId: TabIdSchema }),
 ]);
 export type ServiceWorkerRequest = z.infer<typeof ServiceWorkerRequestSchema>;
 
 // ---- Service worker -> content script --------------------------------------------------------
 export const ContentPingRequestSchema = z.object({ type: z.literal('CONTENT_PING') }).strict();
-export const ContentRequestSchema = z.discriminatedUnion('type', [ContentPingRequestSchema]);
+export const ContentRequestSchema = z.discriminatedUnion('type', [
+  ContentPingRequestSchema,
+  z.strictObject({ type: z.literal('PICKER_START') }),
+  z.strictObject({ type: z.literal('PICKER_STOP') }),
+  z.strictObject({ type: z.literal('PICKER_UNMARK'), captureId: z.uuid() }),
+  z.strictObject({ type: z.literal('PICKER_CLEAR') }),
+]);
 export type ContentRequest = z.infer<typeof ContentRequestSchema>;
+
+// ---- Content script -> side panel (events) ---------------------------------------------------
+export const ContentEventSchema = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal('ELEMENTS_CAPTURED'),
+    /** replace = plain click/drag (new selection), append = Shift held. */
+    mode: z.enum(['replace', 'append']),
+    elements: z.array(CapturedElementSchema).min(1).max(DOM_LIMITS.maxAreaElements),
+  }),
+  z.strictObject({
+    type: z.literal('PICKER_STOPPED'),
+    reason: z.enum(['escape', 'page-hide']),
+  }),
+]);
+export type ContentEvent = z.infer<typeof ContentEventSchema>;
 
 // ---- Payloads --------------------------------------------------------------------------------
 export const SwPingDataSchema = z
@@ -42,6 +72,19 @@ export const ContentPingDataSchema = z
   })
   .strict();
 export type ContentPingData = z.infer<typeof ContentPingDataSchema>;
+
+/** Origin is only known when the extension has access to the tab (activeTab or host permission). */
+export const TabContextDataSchema = z.strictObject({
+  tabId: TabIdSchema,
+  origin: z.string().max(300).nullable(),
+  hostPermissionGranted: z.boolean(),
+  inspectable: z.boolean(),
+  reason: z.string().max(300).optional(),
+});
+export type TabContextData = z.infer<typeof TabContextDataSchema>;
+
+export const PickerStateDataSchema = z.strictObject({ active: z.boolean() });
+export type PickerStateData = z.infer<typeof PickerStateDataSchema>;
 
 // ---- Result envelope -------------------------------------------------------------------------
 export const MessageErrorSchema = z

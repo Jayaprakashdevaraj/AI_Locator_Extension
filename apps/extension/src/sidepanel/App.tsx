@@ -46,8 +46,24 @@ export function App(): React.JSX.Element {
           </button>
         ))}
       </div>
-      <main id={`panel-${active}`} role="tabpanel" aria-labelledby={`tab-${active}`}>
-        {active === 'generator' ? <CodeGenerator /> : <Settings />}
+      <main>
+        {/* Both panels stay mounted so selections survive tab switches. */}
+        <div
+          id="panel-generator"
+          role="tabpanel"
+          aria-labelledby="tab-generator"
+          hidden={active !== 'generator'}
+        >
+          <CodeGenerator />
+        </div>
+        <div
+          id="panel-settings"
+          role="tabpanel"
+          aria-labelledby="tab-settings"
+          hidden={active !== 'settings'}
+        >
+          <Settings />
+        </div>
       </main>
     </div>
   );

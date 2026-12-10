@@ -132,3 +132,144 @@ button:focus-visible {
 .status-busy {
   color: var(--muted);
 }
+
+[hidden] {
+  display: none !important;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+p.small,
+p.muted {
+  margin: 4px 0;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.field span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+textarea,
+input[type='text'],
+input[type='password'],
+select {
+  font: inherit;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 0.85rem;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+select {
+  font-family: inherit;
+}
+
+.element-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.element-card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  background: var(--bg);
+}
+
+.element-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.element-title {
+  overflow-wrap: anywhere;
+}
+
+.badges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  font-size: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 6px;
+  color: var(--muted);
+}
+
+.badge-ok {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.warnings {
+  margin: 6px 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.details h3 {
+  font-size: 0.8rem;
+  margin: 10px 0 4px;
+}
+
+.details table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.details th,
+.details td {
+  text-align: left;
+  vertical-align: top;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.details th {
+  width: 35%;
+  font-weight: 500;
+}
+
+details.card summary {
+  cursor: pointer;
+  font-weight: 600;
+}

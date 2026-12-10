@@ -2,12 +2,18 @@ import {
   CONTRACT_VERSION,
   ContentPingDataSchema,
   messageResultSchema,
+  PickerStateDataSchema,
   ServiceWorkerRequestSchema,
   type ContentPingData,
+  type ContentRequest,
   type ErrorCode,
   type MessageResult,
+  type PickerStateData,
   type SwPingData,
+  type TabContextData,
 } from '@ai-locator/shared';
+import type { z } from 'zod';
+import { inspectableOrigin, originPattern } from '../shared/origin';
 
 /** Minimal sender shape (subset of chrome.runtime.MessageSender) to keep the router testable. */
 export interface SenderInfo {
@@ -16,27 +22,37 @@ export interface SenderInfo {
   tab?: unknown;
 }
 
+export interface ActiveTab {
+  id: number;
+  /** Only visible to the extension with activeTab or a host permission for the page. */
+  url?: string;
+}
+
 /** Browser side effects are injected so the router is a pure, unit-testable function. */
 export interface RouterDeps {
   runtimeId: string;
   sidePanelUrl: string;
   now: () => Date;
-  getActiveTabId: () => Promise<number | undefined>;
+  getActiveTab: () => Promise<ActiveTab | undefined>;
+  hasHostPermission: (originPattern: string) => Promise<boolean>;
   injectContentScript: (tabId: number) => Promise<void>;
-  sendToContent: (tabId: number, message: unknown) => Promise<unknown>;
+  sendToContent: (tabId: number, message: ContentRequest) => Promise<unknown>;
 }
 
-export type RouterResult = MessageResult<SwPingData> | MessageResult<ContentPingData>;
+export type RouterResult =
+  | MessageResult<SwPingData>
+  | MessageResult<ContentPingData>
+  | MessageResult<TabContextData>
+  | MessageResult<PickerStateData>;
 
-const fail = (
-  code: ErrorCode,
-  message: string,
-): { ok: false; error: { code: ErrorCode; message: string } } => ({
+interface Failure {
+  ok: false;
+  error: { code: ErrorCode; message: string };
+}
+const fail = (code: ErrorCode, message: string): Failure => ({
   ok: false,
   error: { code, message },
 });
-
-const contentResultSchema = messageResultSchema(ContentPingDataSchema);
 
 /**
  * Only the extension's own side panel may command the service worker.
@@ -62,35 +78,100 @@ export async function routeMessage(
   if (!parsed.success) {
     return fail('VALIDATION_INVALID_MESSAGE', 'Message does not match a known contract');
   }
+  const message = parsed.data;
 
-  switch (parsed.data.type) {
+  switch (message.type) {
     case 'SW_PING':
       return {
         ok: true,
         data: { contractVersion: CONTRACT_VERSION, timestamp: deps.now().toISOString() },
       };
-    case 'PAGE_CONNECTION_CHECK':
-      return checkPageConnection(deps);
+    case 'PAGE_CONNECTION_CHECK': {
+      const tab = await deps.getActiveTab();
+      if (!tab) return fail('INSPECT_NO_ACTIVE_TAB', 'No active tab found in the current window');
+      return commandContent(deps, tab.id, { type: 'CONTENT_PING' }, ContentPingDataSchema);
+    }
+    case 'GET_TAB_CONTEXT':
+      return getTabContext(deps);
+    case 'START_INSPECTION':
+      return commandContent(deps, message.tabId, { type: 'PICKER_START' }, PickerStateDataSchema);
+    case 'STOP_INSPECTION':
+      return commandContent(
+        deps,
+        message.tabId,
+        { type: 'PICKER_STOP' },
+        PickerStateDataSchema,
+        false,
+      );
+    case 'UNMARK_ELEMENT':
+      return commandContent(
+        deps,
+        message.tabId,
+        { type: 'PICKER_UNMARK', captureId: message.captureId },
+        PickerStateDataSchema,
+        false,
+      );
+    case 'CLEAR_MARKS':
+      return commandContent(
+        deps,
+        message.tabId,
+        { type: 'PICKER_CLEAR' },
+        PickerStateDataSchema,
+        false,
+      );
   }
 }
 
-async function checkPageConnection(deps: RouterDeps): Promise<MessageResult<ContentPingData>> {
-  const tabId = await deps.getActiveTabId();
-  if (tabId === undefined) {
-    return fail('INSPECT_NO_ACTIVE_TAB', 'No active tab found in the current window');
+async function getTabContext(deps: RouterDeps): Promise<MessageResult<TabContextData>> {
+  const tab = await deps.getActiveTab();
+  if (!tab) return fail('INSPECT_NO_ACTIVE_TAB', 'No active tab found in the current window');
+  const origin = inspectableOrigin(tab.url);
+  if (!origin) {
+    return {
+      ok: true,
+      data: {
+        tabId: tab.id,
+        origin: null,
+        hostPermissionGranted: false,
+        inspectable: false,
+        reason: tab.url
+          ? 'This page cannot be inspected (browser-internal page or Web Store).'
+          : 'Site not yet accessible: click the extension toolbar icon while on the page you want to inspect.',
+      },
+    };
   }
-  try {
-    await deps.injectContentScript(tabId);
-  } catch {
-    return fail(
-      'INSPECT_PAGE_NOT_ACCESSIBLE',
-      'This page cannot be inspected (browser-internal page, Web Store, or access not granted). ' +
-        'Open a normal http(s) page, click the extension icon on it, and retry.',
-    );
+  const granted = await deps.hasHostPermission(originPattern(origin)).catch(() => false);
+  return {
+    ok: true,
+    data: { tabId: tab.id, origin, hostPermissionGranted: granted, inspectable: true },
+  };
+}
+
+/**
+ * Injects the (idempotent) content agent and sends it a command.
+ * @param inject false for commands that only make sense if the agent is already present.
+ */
+async function commandContent<T extends z.ZodType>(
+  deps: RouterDeps,
+  tabId: number,
+  message: ContentRequest,
+  dataSchema: T,
+  inject = true,
+): Promise<MessageResult<z.output<T>>> {
+  if (inject) {
+    try {
+      await deps.injectContentScript(tabId);
+    } catch {
+      return fail(
+        'INSPECT_PAGE_NOT_ACCESSIBLE',
+        'This page cannot be inspected (browser-internal page, Web Store, or site access not granted). ' +
+          'Grant site access in the panel and retry.',
+      );
+    }
   }
   let response: unknown;
   try {
-    response = await deps.sendToContent(tabId, { type: 'CONTENT_PING' });
+    response = await deps.sendToContent(tabId, message);
   } catch {
     return fail(
       'INSPECT_CONTENT_SCRIPT_UNAVAILABLE',
@@ -98,7 +179,7 @@ async function checkPageConnection(deps: RouterDeps): Promise<MessageResult<Cont
     );
   }
   // Content scripts live in untrusted pages: validate their reply like any external input.
-  const result = contentResultSchema.safeParse(response);
+  const result = messageResultSchema(dataSchema).safeParse(response);
   if (!result.success) {
     return fail('VALIDATION_INVALID_MESSAGE', 'The page agent returned an invalid response');
   }
