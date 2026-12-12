@@ -28,6 +28,9 @@ Node.js ≥ 22.12 (developed on 24), npm ≥ 10, Chrome ≥ 116.
 | `npm run build`           | Build everything; the extension is written to `apps/extension/dist`      |
 | `npm run fixtures:serve`  | Serve test pages on `127.0.0.1:8080` and `localhost:8081` (cross-origin) |
 
+Test pages: `http://127.0.0.1:8080/` (Phase 1) and `http://127.0.0.1:8080/phase-2-test-page.html` (Phase 2).
+Postman collections: `docs/postman/`.
+
 ## Configuration
 
 Copy `apps/companion/.env.example` to `apps/companion/.env`. The only value you need to set is
@@ -40,6 +43,7 @@ Never put secrets in `.env`.
 | ----- | -------------------------------------------------------------------- | ------- |
 | 0     | Foundation: MV3 skeleton, contracts, companion security baseline, CI | Done    |
 | 1     | DOM inspection: picker, multi/area select, redaction, manual HTML    | Done    |
-| 2     | Locator generation and validation                                    | Planned |
+| 2     | Locator generation, scoring, validation and locator library          | Done    |
+| 3     | AI Gateway and instruction engine                                    | Planned |
 
 Security: see [docs/threat-model.md](docs/threat-model.md) and [docs/decisions](docs/decisions).

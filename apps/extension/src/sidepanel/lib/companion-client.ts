@@ -12,6 +12,18 @@ export type ApiResult<T> =
 const TIMEOUT_MS = 10_000;
 const OFFLINE_REASON = 'Companion is not running on 127.0.0.1:47615';
 
+/**
+ * Chrome omits `Origin` on extension GET requests but sends it on POST/PUT/DELETE, so a
+ * missing allow-list entry only shows up on writes. Tell the user exactly what to configure.
+ */
+function forbiddenOriginHelp(): string {
+  const origin = `chrome-extension://${chrome.runtime.id}`;
+  return (
+    `The companion does not allow this extension yet. Add ` +
+    `COMPANION_ALLOWED_ORIGINS=${origin} to apps/companion/.env, then restart the companion.`
+  );
+}
+
 /** Liveness check (no token needed). */
 export async function checkCompanionHealth(): Promise<CompanionStatus> {
   try {
@@ -23,10 +35,7 @@ export async function checkCompanionHealth(): Promise<CompanionStatus> {
       signal: AbortSignal.timeout(3000),
     });
     if (res.status === 403) {
-      return {
-        state: 'offline',
-        reason: 'Companion rejected this extension origin. Add it to COMPANION_ALLOWED_ORIGINS.',
-      };
+      return { state: 'offline', reason: forbiddenOriginHelp() };
     }
     if (!res.ok) return { state: 'offline', reason: `Companion responded with HTTP ${res.status}` };
     const parsed = HealthResponseSchema.safeParse(await res.json());
@@ -85,6 +94,14 @@ export async function apiRequest<S extends z.ZodType>(
 
   if (!res.ok) {
     const parsed = ApiErrorResponseSchema.safeParse(await res.json().catch(() => null));
+    if (parsed.success && parsed.data.error.code === 'SECURITY_FORBIDDEN_ORIGIN') {
+      return {
+        ok: false,
+        status: res.status,
+        code: parsed.data.error.code,
+        message: forbiddenOriginHelp(),
+      };
+    }
     return parsed.success
       ? {
           ok: false,

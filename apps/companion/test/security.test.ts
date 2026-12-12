@@ -55,6 +55,47 @@ describe('origin guard', () => {
   });
 });
 
+describe('POST /system/handshake (pairing check)', () => {
+  it('succeeds for the allowed extension origin with a valid token', async () => {
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/system/handshake',
+      headers: { ...authHeaders, origin: EXT_ORIGIN },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toMatchObject({ name: 'ai-locator-companion' });
+  });
+
+  it('rejects an extension origin that is not in the allow-list', async () => {
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/system/handshake',
+      headers: { ...authHeaders, origin: `chrome-extension://${'b'.repeat(32)}` },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(errorCode(res.body)).toBe('SECURITY_FORBIDDEN_ORIGIN');
+  });
+
+  it('requires a token', async () => {
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/system/handshake',
+      headers: { host: HOST, origin: EXT_ORIGIN },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('rejects a request body', async () => {
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/system/handshake',
+      headers: { ...authHeaders, 'content-type': 'application/json' },
+      payload: JSON.stringify({ a: 1 }),
+    });
+    expect(res.statusCode).toBe(413);
+  });
+});
+
 describe('bearer authentication', () => {
   it('requires a token on protected routes', async () => {
     const res = await ctx.app.inject({

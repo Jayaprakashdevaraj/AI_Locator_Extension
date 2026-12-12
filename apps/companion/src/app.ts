@@ -8,8 +8,11 @@ import type { CompanionConfig } from './config.js';
 import { AppError } from './errors.js';
 import { registerErrorHandling } from './http/error-handler.js';
 import { InspectionStore } from './inspections/inspection-store.js';
+import { LibraryService } from './library/library-service.js';
 import { registerDomRoutes } from './routes/dom-routes.js';
 import { registerInspectionRoutes } from './routes/inspection-routes.js';
+import { registerLibraryRoutes } from './routes/library-routes.js';
+import { registerLocatorRoutes } from './routes/locator-routes.js';
 import { registerSettingsRoutes } from './routes/settings-routes.js';
 import { registerSystemRoutes } from './routes/system-routes.js';
 import { registerSecurityGuards } from './security/guards.js';
@@ -100,6 +103,7 @@ export async function buildApp({
 
   const settings = new SettingsService(config.dataDir, app.log);
   const inspections = inspectionStore ?? new InspectionStore();
+  const library = new LibraryService(config.dataDir, app.log);
   const sweeper = setInterval(() => {
     inspections.sweep();
   }, INSPECTION_LIMITS.sweepIntervalMs);
@@ -113,6 +117,8 @@ export async function buildApp({
   registerSettingsRoutes(app, settings);
   registerDomRoutes(app);
   registerInspectionRoutes(app, inspections);
+  registerLocatorRoutes(app);
+  registerLibraryRoutes(app, library);
 
   return app;
 }

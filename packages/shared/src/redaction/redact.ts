@@ -35,6 +35,16 @@ export interface Redaction {
 const SENSITIVE_ATTRIBUTE_NAME =
   /(passw|pwd|secret|token|auth(?!or)|session|sessid|csrf|xsrf|nonce|api[-_]?key|private|credential|otp|ssn|cvv|card[-_]?num|iban)/i;
 
+export function isSensitiveAttributeName(name: string): boolean {
+  return SENSITIVE_ATTRIBUTE_NAME.test(name);
+}
+
+/** True when redaction would leave the text unchanged (no secret, e-mail or sensitive pattern). */
+export function isRedactionClean(value: string): boolean {
+  if (value.length > DOM_LIMITS.maxRedactionInputChars) return false;
+  return redactText(value, DOM_LIMITS.maxRedactionInputChars).reasons.length === 0;
+}
+
 /** `value` is kept only for input types where it is a visible label/static option. */
 const INPUT_TYPES_WITH_SAFE_VALUE = new Set([
   'submit',

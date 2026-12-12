@@ -1,6 +1,6 @@
 {
   "name": "@ai-locator/extension",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Chromium Manifest V3 side-panel extension for AI-assisted locator generation.",
   "type": "module",
@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-locator/shared": "0.1.0",
+    "@ai-locator/shared": "0.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"

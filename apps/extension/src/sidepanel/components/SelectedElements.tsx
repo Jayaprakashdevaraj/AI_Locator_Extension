@@ -12,11 +12,17 @@ export function SelectedElements({ api }: { api: InspectionApi }): React.JSX.Ele
           {api.items.map((item) => (
             <ElementCard
               key={item.element.captureId}
-              element={item.element}
-              synced={item.elementId !== undefined}
+              item={item}
               onRemove={() => {
                 api.removeItem(item.element.captureId);
               }}
+              {...(item.element.source === 'live-page'
+                ? {
+                    onRevalidate: () => {
+                      void api.revalidate(item.element.captureId);
+                    },
+                  }
+                : {})}
             />
           ))}
         </ul>

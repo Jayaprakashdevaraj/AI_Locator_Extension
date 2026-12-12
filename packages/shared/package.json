@@ -1,6 +1,6 @@
 {
   "name": "@ai-locator/shared",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Versioned contracts (types + Zod schemas) shared by the extension and the companion API.",
   "type": "module",
@@ -22,5 +22,9 @@
   },
   "dependencies": {
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/jsdom": "30.0.0",
+    "jsdom": "29.1.1"
   }
 }

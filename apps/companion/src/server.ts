@@ -31,6 +31,13 @@ async function main(): Promise<void> {
     },
     'companion ready (run `npm run companion:token` to print the bearer token)',
   );
+  if (config.allowedOrigins.length === 0) {
+    app.log.warn(
+      'COMPANION_ALLOWED_ORIGINS is empty: the extension can pair but every save/sync will be ' +
+        'rejected with 403. Copy the extension ID from chrome://extensions into ' +
+        'apps/companion/.env as COMPANION_ALLOWED_ORIGINS=chrome-extension://<id> and restart.',
+    );
+  }
 }
 
 main().catch((err: unknown) => {

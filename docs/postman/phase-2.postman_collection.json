@@ -1,0 +1,1623 @@
+{
+  "info": {
+    "name": "AI Locator Companion - Phase 2 (locators + library)",
+    "description": "Run `npm run companion:token` and paste it into the collection variable `token`. Run the folders in order: the library folder passes the entry id between requests. Requests whose body is built by a pre-request script show {{dynamicBody}} in the body tab.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:47615/api/v1"
+    },
+    {
+      "key": "token",
+      "value": "PASTE_TOKEN_HERE"
+    },
+    {
+      "key": "entryId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Pairing",
+      "item": [
+        {
+          "name": "0.1 Handshake (no body, no Content-Type)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('contract 1.2.0', () => pm.expect(pm.response.json().contractVersion).to.eql('1.2.0'));",
+                  "pm.test('locators + library capabilities', () => pm.expect(pm.response.json().capabilities).to.include.members(['locators', 'library']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/system/handshake",
+              "host": ["{{baseUrl}}"],
+              "path": ["system", "handshake"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Generate locators (pasted HTML)",
+      "item": [
+        {
+          "name": "1.1 Login button: ranked, measured, verified",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const set = pm.response.json().results[0].locators;",
+                  "const best = set.candidates[0];",
+                  "pm.test('best is unique, 1 match, intended element verified', () => { pm.expect(best.uniqueness).to.eql('unique'); pm.expect(best.matchCount).to.eql(1); pm.expect(best.validation).to.eql('intended-element-verified'); });",
+                  "const list = set.candidates.map(c => c.strategy + ':' + c.expression);",
+                  "pm.test('expected candidates present', () => pm.expect(list).to.include.members(['id:loginBtn', 'css:button#loginBtn', \"xpath://button[@id='loginBtn']\", \"css:button[type='submit']\"]));",
+                  "pm.test('scores sorted high to low', () => { const s = set.candidates.map(c => c.score); pm.expect(s).to.eql([...s].sort((a, b) => b - a)); });",
+                  "pm.test('every score has a 6-part breakdown and rationale', () => set.candidates.forEach(c => { pm.expect(c.scoreBreakdown.length).to.eql(6); pm.expect(c.rationale.length).to.be.above(0); }));",
+                  "pm.test('no candidate is unique without a measured count of 1', () => set.candidates.forEach(c => { if (c.uniqueness === 'unique') pm.expect(c.matchCount).to.eql(1); }));",
+                  "pm.test('stability labelled as single-snapshot estimate', () => { pm.expect(set.snapshots).to.eql(1); pm.expect(set.notes.join(' ')).to.include('single DOM snapshot'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "generate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"selector\": \"#loginBtn\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.2 Generated id vs test attribute",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const set = pm.response.json().results[0].locators;",
+                  "pm.test('best locator uses the test attribute', () => pm.expect(set.candidates[0].basis).to.eql('test-attribute'));",
+                  "pm.test('generated id flagged high risk', () => pm.expect(set.candidates.find(c => c.strategy === 'id').dynamicAttributeRisk).to.eql('high'));",
+                  "pm.test('dynamic finding reported', () => pm.expect(set.dynamicFindings[0].target).to.eql('attribute:id'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "generate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"selector\": \"[data-testid]\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.3 Ambiguous locator (multiple matches)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const c = pm.response.json().results[0].locators.candidates.find(x => x.strategy === 'className');",
+                  "pm.test('className item matches 2 elements', () => { pm.expect(c.uniqueness).to.eql('multiple'); pm.expect(c.matchCount).to.eql(2); });",
+                  "pm.test('score capped at 40', () => pm.expect(c.score).to.be.at.most(40));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "generate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"selector\": \"ul button\",\n  \"maxResults\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.4 No form values or secrets in the response",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no secrets leaked', () => ['john.doe', 'SuperSecret123', 'a1b2c3d4e5f6', 'steal()'].forEach(s => pm.expect(pm.response.text()).to.not.include(s)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "generate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"selector\": \"input\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.5 Several matches, bounded by maxResults",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('4 matched, 2 returned, truncated', () => { const b = pm.response.json(); pm.expect(b.matchCount).to.eql(4); pm.expect(b.returnedCount).to.eql(2); pm.expect(b.truncated).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "generate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"selector\": \"button\",\n  \"maxResults\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Validate locators",
+      "item": [
+        {
+          "name": "2.1 Zero, one and many matches + intended element",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const [one, many, none, text, wrong] = pm.response.json().results;",
+                  "pm.test('one: unique + verified', () => { pm.expect(one.matchCount).to.eql(1); pm.expect(one.validation).to.eql('intended-element-verified'); });",
+                  "pm.test('many: multiple, not the target', () => { pm.expect(many.uniqueness).to.eql('multiple'); pm.expect(many.intendedElement).to.eql('mismatch'); });",
+                  "pm.test('none: no-match, failed', () => { pm.expect(none.matchCount).to.eql(0); pm.expect(none.validation).to.eql('failed'); });",
+                  "pm.test('text xpath verified', () => pm.expect(text.intendedElement).to.eql('verified'));",
+                  "pm.test('unique but wrong element => failed', () => { pm.expect(wrong.uniqueness).to.eql('unique'); pm.expect(wrong.intendedElement).to.eql('mismatch'); pm.expect(wrong.validation).to.eql('failed'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/validate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "validate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"targetSelector\": \"#loginBtn\",\n  \"locators\": [\n    {\n      \"strategy\": \"id\",\n      \"expression\": \"loginBtn\"\n    },\n    {\n      \"strategy\": \"className\",\n      \"expression\": \"item\"\n    },\n    {\n      \"strategy\": \"css\",\n      \"expression\": \".does-not-exist\"\n    },\n    {\n      \"strategy\": \"xpath\",\n      \"expression\": \"//button[normalize-space()='Login']\"\n    },\n    {\n      \"strategy\": \"id\",\n      \"expression\": \"username\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.2 Without a target: never claims verification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('dom-validated, not-checked', () => { const r = pm.response.json().results[0]; pm.expect(r.intendedElement).to.eql('not-checked'); pm.expect(r.validation).to.eql('dom-validated'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/validate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "validate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"locators\": [\n    {\n      \"strategy\": \"id\",\n      \"expression\": \"loginBtn\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.3 Invalid and too-complex expressions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('per-locator error codes', () => pm.expect(pm.response.json().results.map(r => r.errorCode)).to.eql(['LOCATOR_INVALID_EXPRESSION', 'LOCATOR_TOO_COMPLEX', 'LOCATOR_INVALID_EXPRESSION']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/validate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "validate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"locators\": [\n    {\n      \"strategy\": \"css\",\n      \"expression\": \"div[\"\n    },\n    {\n      \"strategy\": \"xpath\",\n      \"expression\": \"//*[following::*]\"\n    },\n    {\n      \"strategy\": \"xpath\",\n      \"expression\": \"//button/text()\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Locator library",
+      "item": [
+        {
+          "name": "3.1 Create entry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created (or 409 if you already ran this)', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+                  "if (pm.response.code === 201) { pm.collectionVariables.set('entryId', pm.response.json().id); pm.test('ETag \"1\"', () => pm.expect(pm.response.headers.get('ETag')).to.eql('\"1\"')); }",
+                  "if (pm.response.code === 409) { const m = /id ([0-9a-f-]{36})/.exec(pm.response.json().error.message); if (m) pm.collectionVariables.set('entryId', m[1]); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Login button\",\n  \"group\": \"Login page\",\n  \"description\": \"Primary submit button\",\n  \"strategy\": \"id\",\n  \"expression\": \"loginBtn\",\n  \"score\": 98,\n  \"validation\": {\n    \"state\": \"intended-element-verified\",\n    \"matchCount\": 1,\n    \"uniqueness\": \"unique\",\n    \"intendedElement\": \"verified\",\n    \"checkedAt\": \"2026-12-12T00:00:00.000Z\",\n    \"context\": \"live-page\",\n    \"pageOrigin\": \"http://127.0.0.1:8080\"\n  },\n  \"stability\": {\n    \"estimate\": \"high\",\n    \"snapshots\": 1,\n    \"dynamicAttributeRisk\": \"low\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.2 Duplicate in same group (case-insensitive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error code is LIBRARY_DUPLICATE', () => pm.expect(pm.response.json().error.code).to.eql('LIBRARY_DUPLICATE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Other name\",\n  \"group\": \"LOGIN PAGE\",\n  \"description\": \"Primary submit button\",\n  \"strategy\": \"id\",\n  \"expression\": \"loginBtn\",\n  \"score\": 98,\n  \"validation\": {\n    \"state\": \"intended-element-verified\",\n    \"matchCount\": 1,\n    \"uniqueness\": \"unique\",\n    \"intendedElement\": \"verified\",\n    \"checkedAt\": \"2026-12-12T00:00:00.000Z\",\n    \"context\": \"live-page\",\n    \"pageOrigin\": \"http://127.0.0.1:8080\"\n  },\n  \"stability\": {\n    \"estimate\": \"high\",\n    \"snapshots\": 1,\n    \"dynamicAttributeRisk\": \"low\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.3 Search",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('found, without history in list items', () => { const b = pm.response.json(); pm.expect(b.total).to.be.above(0); pm.expect(b.items[0]).to.not.have.property('history'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators?q=login&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "login"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.4 Get entry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('entryRevision', pm.response.json().revision);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators/{{entryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators", "{{entryId}}"]
+            }
+          }
+        },
+        {
+          "name": "3.5 Update without If-Match",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 428', () => pm.response.to.have.status(428));",
+                  "pm.test('error code is VALIDATION_PRECONDITION_REQUIRED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_PRECONDITION_REQUIRED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators/{{entryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators", "{{entryId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sign-in button\",\n  \"group\": \"Login page\",\n  \"description\": \"Primary submit button\",\n  \"strategy\": \"id\",\n  \"expression\": \"loginBtn\",\n  \"score\": 98,\n  \"validation\": {\n    \"state\": \"intended-element-verified\",\n    \"matchCount\": 1,\n    \"uniqueness\": \"unique\",\n    \"intendedElement\": \"verified\",\n    \"checkedAt\": \"2026-12-12T00:00:00.000Z\",\n    \"context\": \"live-page\",\n    \"pageOrigin\": \"http://127.0.0.1:8080\"\n  },\n  \"stability\": {\n    \"estimate\": \"high\",\n    \"snapshots\": 1,\n    \"dynamicAttributeRisk\": \"low\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.6 Update with If-Match",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('revision incremented, history kept', () => { const b = pm.response.json(); pm.expect(b.revision).to.eql(Number(pm.collectionVariables.get('entryRevision')) + 1); pm.expect(b.history.length).to.be.above(0); });",
+                  "pm.collectionVariables.set('staleRevision', pm.collectionVariables.get('entryRevision'));",
+                  "pm.collectionVariables.set('entryRevision', pm.response.json().revision);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "\"{{entryRevision}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators/{{entryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators", "{{entryId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sign-in button\",\n  \"group\": \"Login page\",\n  \"description\": \"Primary submit button\",\n  \"strategy\": \"id\",\n  \"expression\": \"loginBtn\",\n  \"score\": 98,\n  \"validation\": {\n    \"state\": \"intended-element-verified\",\n    \"matchCount\": 1,\n    \"uniqueness\": \"unique\",\n    \"intendedElement\": \"verified\",\n    \"checkedAt\": \"2026-12-12T00:00:00.000Z\",\n    \"context\": \"live-page\",\n    \"pageOrigin\": \"http://127.0.0.1:8080\"\n  },\n  \"stability\": {\n    \"estimate\": \"high\",\n    \"snapshots\": 1,\n    \"dynamicAttributeRisk\": \"low\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.7 Update with a stale If-Match",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 412', () => pm.response.to.have.status(412));",
+                  "pm.test('error code is VALIDATION_PRECONDITION_FAILED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_PRECONDITION_FAILED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "\"{{staleRevision}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators/{{entryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators", "{{entryId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Login button\",\n  \"group\": \"Login page\",\n  \"description\": \"Primary submit button\",\n  \"strategy\": \"id\",\n  \"expression\": \"loginBtn\",\n  \"score\": 98,\n  \"validation\": {\n    \"state\": \"intended-element-verified\",\n    \"matchCount\": 1,\n    \"uniqueness\": \"unique\",\n    \"intendedElement\": \"verified\",\n    \"checkedAt\": \"2026-12-12T00:00:00.000Z\",\n    \"context\": \"live-page\",\n    \"pageOrigin\": \"http://127.0.0.1:8080\"\n  },\n  \"stability\": {\n    \"estimate\": \"high\",\n    \"snapshots\": 1,\n    \"dynamicAttributeRisk\": \"low\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.8 Change the locator: validation is cleared",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('validation, stability and score cleared', () => { const b = pm.response.json(); pm.expect(b).to.not.have.property('validation'); pm.expect(b).to.not.have.property('stability'); pm.expect(b).to.not.have.property('score'); });",
+                  "pm.collectionVariables.set('entryRevision', pm.response.json().revision);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "\"{{entryRevision}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators/{{entryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators", "{{entryId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sign-in button\",\n  \"group\": \"Login page\",\n  \"description\": \"Primary submit button\",\n  \"strategy\": \"id\",\n  \"expression\": \"signInBtn\",\n  \"score\": 98,\n  \"validation\": {\n    \"state\": \"intended-element-verified\",\n    \"matchCount\": 1,\n    \"uniqueness\": \"unique\",\n    \"intendedElement\": \"verified\",\n    \"checkedAt\": \"2026-12-12T00:00:00.000Z\",\n    \"context\": \"live-page\",\n    \"pageOrigin\": \"http://127.0.0.1:8080\"\n  },\n  \"stability\": {\n    \"estimate\": \"high\",\n    \"snapshots\": 1,\n    \"dynamicAttributeRisk\": \"low\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.9 Export",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('attachment with format header', () => { pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment'); pm.expect(pm.response.json().format).to.eql('ai-locator-library'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/library/export",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "export"]
+            }
+          }
+        },
+        {
+          "name": "3.10 Import (duplicates skipped)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 entries processed, at least 1 skipped as duplicate', () => { const b = pm.response.json(); pm.expect(b.imported + b.duplicatesSkipped).to.eql(2); pm.expect(b.duplicatesSkipped).to.be.at.least(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/library/import",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "import"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"format\": \"ai-locator-library\",\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"name\": \"Cancel button\",\n      \"group\": \"Login page\",\n      \"strategy\": \"css\",\n      \"expression\": \"[data-testid='cancel-button']\"\n    },\n    {\n      \"name\": \"Cancel button (copy)\",\n      \"group\": \"Login page\",\n      \"strategy\": \"css\",\n      \"expression\": \"[data-testid='cancel-button']\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.11 Delete entry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators/{{entryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators", "{{entryId}}"]
+            }
+          }
+        },
+        {
+          "name": "3.12 Get deleted entry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is LIBRARY_ENTRY_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('LIBRARY_ENTRY_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators/{{entryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators", "{{entryId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Negative / security",
+      "item": [
+        {
+          "name": "N1 No token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('error code is SECURITY_UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('SECURITY_UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "generate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"selector\": \"#loginBtn\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N2 Selector matches nothing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('error code is LOCATOR_TARGET_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('LOCATOR_TARGET_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "generate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"selector\": \"#missing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N3 Invalid selector",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is DOM_INVALID_SELECTOR', () => pm.expect(pm.response.json().error.code).to.eql('DOM_INVALID_SELECTOR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "generate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"selector\": \"div[\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N4 Unknown field",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_INVALID_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_INVALID_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "generate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"selector\": \"#loginBtn\",\n  \"runScripts\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N5 Unknown strategy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_INVALID_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_INVALID_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/validate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "validate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"html\": \"<form id=\\\"login\\\">\\n  <label for=\\\"username\\\">Username</label>\\n  <input id=\\\"username\\\" name=\\\"username\\\" type=\\\"text\\\" value=\\\"john.doe@example.com\\\">\\n  <input id=\\\"password\\\" name=\\\"password\\\" type=\\\"password\\\" value=\\\"SuperSecret123!\\\">\\n  <input type=\\\"hidden\\\" name=\\\"csrf_token\\\" value=\\\"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\\\">\\n  <button id=\\\"loginBtn\\\" class=\\\"btn primary\\\" type=\\\"submit\\\" onclick=\\\"steal()\\\">Login</button>\\n  <button id=\\\"ember482\\\" data-testid=\\\"cancel-button\\\" type=\\\"button\\\">Cancel</button>\\n</form>\\n<ul><li><button class=\\\"item\\\">One</button></li><li><button class=\\\"item\\\">Two</button></li></ul>\",\n  \"locators\": [\n    {\n      \"strategy\": \"javascript\",\n      \"expression\": \"alert(1)\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N6 More than 50 locators",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const locators = Array.from({ length: 51 }, () => ({ strategy: 'id', expression: 'x' }));",
+                  "pm.variables.set('dynamicBody', JSON.stringify({ html: '<p id=\"x\"></p>', locators }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/validate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "validate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N7 Expression longer than 500 characters",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('dynamicBody', JSON.stringify({ html: '<p></p>', locators: [{ strategy: 'css', expression: 'a'.repeat(501) }] }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/validate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "validate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N8 Large document + :nth-child target selector",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const rows = Array.from({ length: 1000 }, (_, i) => `<tr><td>${i}</td><td><button>Edit</button></td></tr>`).join('');",
+                  "pm.variables.set('dynamicBody', JSON.stringify({ html: `<table>${rows}</table>`, selector: 'tr:nth-child(500) button' }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('error code is DOM_TOO_COMPLEX', () => pm.expect(pm.response.json().error.code).to.eql('DOM_TOO_COMPLEX'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/locators/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["locators", "generate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N9 Library: sensitive content",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is LIBRARY_SENSITIVE_CONTENT', () => pm.expect(pm.response.json().error.code).to.eql('LIBRARY_SENSITIVE_CONTENT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Login button\",\n  \"group\": \"Login page\",\n  \"description\": \"login for john.doe@example.com\",\n  \"strategy\": \"id\",\n  \"expression\": \"x\",\n  \"score\": 98,\n  \"validation\": {\n    \"state\": \"intended-element-verified\",\n    \"matchCount\": 1,\n    \"uniqueness\": \"unique\",\n    \"intendedElement\": \"verified\",\n    \"checkedAt\": \"2026-12-12T00:00:00.000Z\",\n    \"context\": \"live-page\",\n    \"pageOrigin\": \"http://127.0.0.1:8080\"\n  },\n  \"stability\": {\n    \"estimate\": \"high\",\n    \"snapshots\": 1,\n    \"dynamicAttributeRisk\": \"low\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N10 Library: invalid id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_INVALID_REQUEST', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_INVALID_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators/abc",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators", "abc"]
+            }
+          }
+        },
+        {
+          "name": "N11 Library: page size too large",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/library/locators?limit=1000",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "locators"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1000"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "N12 Import: wrong format",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/library/import",
+              "host": ["{{baseUrl}}"],
+              "path": ["library", "import"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"format\": \"something-else\",\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"name\": \"Login button\",\n      \"group\": \"Login page\",\n      \"description\": \"Primary submit button\",\n      \"strategy\": \"id\",\n      \"expression\": \"loginBtn\",\n      \"score\": 98,\n      \"validation\": {\n        \"state\": \"intended-element-verified\",\n        \"matchCount\": 1,\n        \"uniqueness\": \"unique\",\n        \"intendedElement\": \"verified\",\n        \"checkedAt\": \"2026-12-12T00:00:00.000Z\",\n        \"context\": \"live-page\",\n        \"pageOrigin\": \"http://127.0.0.1:8080\"\n      },\n      \"stability\": {\n        \"estimate\": \"high\",\n        \"snapshots\": 1,\n        \"dynamicAttributeRisk\": \"low\"\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "N13 Handshake with a body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 413', () => pm.response.to.have.status(413));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/system/handshake",
+              "host": ["{{baseUrl}}"],
+              "path": ["system", "handshake"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"a\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,14 +1,18 @@
 import {
   CONTRACT_VERSION,
   ContentPingDataSchema,
+  LocatorTestResultSchema,
   messageResultSchema,
   PickerStateDataSchema,
+  RevalidateResultSchema,
   ServiceWorkerRequestSchema,
   type ContentPingData,
   type ContentRequest,
   type ErrorCode,
+  type LocatorTestResult,
   type MessageResult,
   type PickerStateData,
+  type RevalidateResult,
   type SwPingData,
   type TabContextData,
 } from '@ai-locator/shared';
@@ -43,7 +47,9 @@ export type RouterResult =
   | MessageResult<SwPingData>
   | MessageResult<ContentPingData>
   | MessageResult<TabContextData>
-  | MessageResult<PickerStateData>;
+  | MessageResult<PickerStateData>
+  | MessageResult<RevalidateResult>
+  | MessageResult<LocatorTestResult>;
 
 interface Failure {
   ok: false;
@@ -119,6 +125,38 @@ export async function routeMessage(
         PickerStateDataSchema,
         false,
       );
+    case 'REVALIDATE_LOCATORS':
+      // Inject: after a reload the page has a fresh agent that must re-find the element.
+      return commandContent(
+        deps,
+        message.tabId,
+        {
+          type: 'LOCATORS_REVALIDATE',
+          captureId: message.captureId,
+          candidates: message.candidates,
+          previous: message.previous,
+        },
+        RevalidateResultSchema,
+      );
+    case 'TEST_LOCATOR':
+      return commandContent(
+        deps,
+        message.tabId,
+        {
+          type: 'LOCATOR_TEST',
+          locator: message.locator,
+          ...(message.captureId !== undefined ? { captureId: message.captureId } : {}),
+        },
+        LocatorTestResultSchema,
+      );
+    case 'CLEAR_TEST_HIGHLIGHTS':
+      return commandContent(
+        deps,
+        message.tabId,
+        { type: 'LOCATOR_TEST_CLEAR' },
+        PickerStateDataSchema,
+        false,
+      );
   }
 }
 
@@ -136,7 +174,8 @@ async function getTabContext(deps: RouterDeps): Promise<MessageResult<TabContext
         inspectable: false,
         reason: tab.url
           ? 'This page cannot be inspected (browser-internal page or Web Store).'
-          : 'Site not yet accessible: click the extension toolbar icon while on the page you want to inspect.',
+          : 'Click the AI Locator Generator toolbar icon (pin it from the puzzle-piece menu) ' +
+            'while on this page to give the panel access to it.',
       },
     };
   }

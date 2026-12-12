@@ -101,7 +101,7 @@ describe('GET_TAB_CONTEXT', () => {
   it.each([
     ['chrome://settings', /cannot be inspected/],
     ['https://chromewebstore.google.com/detail/x', /cannot be inspected/],
-    [undefined, /click the extension toolbar icon/],
+    [undefined, /toolbar icon/],
   ])('marks %s as not inspectable', async (url, reason) => {
     const deps = makeDeps({
       getActiveTab: () => Promise.resolve(url ? { id: 3, url } : { id: 3 }),
@@ -170,5 +170,108 @@ describe('PAGE_CONNECTION_CHECK', () => {
     expect(
       errorCode(await routeMessage({ type: 'PAGE_CONNECTION_CHECK' }, trustedSender, deps)),
     ).toBe('INSPECT_NO_ACTIVE_TAB');
+  });
+});
+
+describe('locator commands (Phase 2)', () => {
+  const captureId = randomUUID();
+  const previous = { tagName: 'button', attributes: { id: 'loginBtn' } };
+  const evaluation = {
+    strategy: 'css',
+    expression: '#loginBtn',
+    syntaxValid: true,
+    matchCount: 1,
+    uniqueness: 'unique',
+    intendedElement: 'verified',
+    validation: 'intended-element-verified',
+  };
+
+  it('REVALIDATE_LOCATORS injects the agent and forwards a validated command', async () => {
+    const sendToContent = vi.fn(() =>
+      Promise.resolve({ ok: true, data: { found: false, stale: true, reason: 'gone' } }),
+    );
+    const deps = makeDeps({ sendToContent });
+    const result = await routeMessage(
+      {
+        type: 'REVALIDATE_LOCATORS',
+        tabId: 7,
+        captureId,
+        candidates: [{ strategy: 'id', expression: 'loginBtn' }],
+        previous,
+      },
+      trustedSender,
+      deps,
+    );
+    expect(result).toEqual({ ok: true, data: { found: false, stale: true, reason: 'gone' } });
+    expect(deps.injectContentScript).toHaveBeenCalledWith(7);
+    expect(sendToContent).toHaveBeenCalledWith(7, {
+      type: 'LOCATORS_REVALIDATE',
+      captureId,
+      candidates: [{ strategy: 'id', expression: 'loginBtn' }],
+      previous,
+    });
+  });
+
+  it('TEST_LOCATOR forwards the locator and validates the reply', async () => {
+    const sendToContent = vi.fn(() =>
+      Promise.resolve({ ok: true, data: { evaluation, highlighted: 1 } }),
+    );
+    const result = await routeMessage(
+      { type: 'TEST_LOCATOR', tabId: 7, locator: { strategy: 'css', expression: '#loginBtn' } },
+      trustedSender,
+      makeDeps({ sendToContent }),
+    );
+    expect(result.ok).toBe(true);
+    expect(sendToContent).toHaveBeenCalledWith(7, {
+      type: 'LOCATOR_TEST',
+      locator: { strategy: 'css', expression: '#loginBtn' },
+    });
+  });
+
+  it('CLEAR_TEST_HIGHLIGHTS does not inject', async () => {
+    const deps = makeDeps();
+    const result = await routeMessage(
+      { type: 'CLEAR_TEST_HIGHLIGHTS', tabId: 7 },
+      trustedSender,
+      deps,
+    );
+    expect(result.ok).toBe(true);
+    expect(deps.injectContentScript).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { type: 'TEST_LOCATOR', tabId: 7, locator: { strategy: 'javascript', expression: 'alert(1)' } },
+    { type: 'TEST_LOCATOR', tabId: 7, locator: { strategy: 'css', expression: 'a'.repeat(501) } },
+    { type: 'TEST_LOCATOR', tabId: 7, locator: { strategy: 'css', expression: '' } },
+    {
+      type: 'REVALIDATE_LOCATORS',
+      tabId: 7,
+      captureId,
+      candidates: Array.from({ length: 51 }, () => ({ strategy: 'id', expression: 'x' })),
+      previous,
+    },
+    {
+      type: 'REVALIDATE_LOCATORS',
+      tabId: 7,
+      captureId,
+      candidates: [],
+      previous: { tagName: '<script>', attributes: {} },
+    },
+  ])('rejects malformed locator command %#', async (message) => {
+    expect(errorCode(await routeMessage(message, trustedSender, makeDeps()))).toBe(
+      'VALIDATION_INVALID_MESSAGE',
+    );
+  });
+
+  it('rejects a tampered revalidation reply from the page', async () => {
+    const sendToContent = vi.fn(() =>
+      Promise.resolve({ ok: true, data: { found: true, stale: false, locators: { evil: true } } }),
+    );
+    const result = await routeMessage(
+      { type: 'REVALIDATE_LOCATORS', tabId: 7, captureId, candidates: [], previous },
+      trustedSender,
+      makeDeps({ sendToContent }),
+    );
+    expect(errorCode(result)).toBe('VALIDATION_INVALID_MESSAGE');
   });
 });

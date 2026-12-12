@@ -1,6 +1,6 @@
 {
   "name": "ai-locator",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "AI-powered locator identification and automation code generator (browser extension + local companion API).",
   "type": "module",

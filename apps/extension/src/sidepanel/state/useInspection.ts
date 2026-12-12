@@ -5,8 +5,15 @@ import {
   ContentEventSchema,
   INSPECTION_LIMITS,
   InspectionSchema,
+  LOCATOR_LIMITS,
+  ServiceWorkerEventSchema,
   sanitizeCapturedElement,
+  sanitizeLocatorSet,
   type CapturedElement,
+  type LocatorInput,
+  type LocatorSet,
+  type LocatorTestResult,
+  type MessageResult,
   type TabContextData,
 } from '@ai-locator/shared';
 import { originPattern } from '../../shared/origin';
@@ -14,9 +21,12 @@ import type { Status } from '../components/StatusLine';
 import { apiRequest } from '../lib/companion-client';
 import {
   clearMarks,
+  clearTestHighlights,
   getTabContext,
+  revalidateLocators,
   startInspection,
   stopInspection,
+  testLocator,
   unmarkElement,
 } from '../lib/messaging';
 
@@ -24,6 +34,26 @@ export interface SelectedItem {
   element: CapturedElement;
   /** Id assigned by the companion once synced. */
   elementId?: string;
+  /** Ranked locators measured on the live page (or on pasted HTML by the companion). */
+  locators?: LocatorSet;
+  /** Live-page items: the tab and origin they were captured from. */
+  tabId?: number;
+  pageOrigin?: string;
+  /** The page navigated/reloaded since the locators were measured. */
+  stale?: boolean;
+  /** Result of the last re-validation, if any. */
+  revalidation?: {
+    at: string;
+    stale: boolean;
+    foundBy?: LocatorInput;
+    fingerprintMatch?: boolean;
+  };
+}
+
+/** An element plus its locators, as delivered by the page agent or the companion. */
+export interface IncomingElement {
+  element: CapturedElement;
+  locators?: LocatorSet;
 }
 
 export type SyncState =
@@ -48,11 +78,19 @@ function localKey(e: CapturedElement): string {
   ]);
 }
 
-/** Re-validates and re-redacts elements that crossed a trust boundary. */
-function cleanElements(elements: readonly CapturedElement[]): CapturedElement[] {
-  return elements
-    .map((e) => sanitizeCapturedElement(e))
-    .filter((e) => CapturedElementSchema.safeParse(e).success);
+/** Re-validates and re-redacts elements (and their locators) that crossed a trust boundary. */
+function cleanIncoming(incoming: readonly IncomingElement[]): IncomingElement[] {
+  const result: IncomingElement[] = [];
+  for (const { element, locators } of incoming) {
+    const clean = sanitizeCapturedElement(element);
+    if (!CapturedElementSchema.safeParse(clean).success) continue;
+    const set = locators ? sanitizeLocatorSet(locators) : undefined;
+    result.push({
+      element: clean,
+      ...(set?.captureId === clean.captureId ? { locators: set } : {}),
+    });
+  }
+  return result;
 }
 
 export interface InspectionApi {
@@ -66,8 +104,14 @@ export interface InspectionApi {
   stop: () => Promise<void>;
   removeItem: (captureId: string) => void;
   clearAll: () => void;
-  addElements: (elements: CapturedElement[]) => void;
+  addElements: (elements: IncomingElement[]) => void;
   refreshTab: () => Promise<void>;
+  revalidate: (captureId: string) => Promise<void>;
+  testLocator: (
+    locator: LocatorInput,
+    captureId?: string,
+  ) => Promise<MessageResult<LocatorTestResult>>;
+  clearTest: () => void;
 }
 
 export function useInspection(): InspectionApi {
@@ -175,15 +219,15 @@ export function useInspection(): InspectionApi {
 
   // ---- Selection --------------------------------------------------------------------------
   const applyCaptured = useCallback(
-    (incoming: CapturedElement[], mode: 'replace' | 'append') => {
+    (incoming: IncomingElement[], mode: 'replace' | 'append', tabId?: number) => {
       const current = itemsRef.current;
       const removed =
         mode === 'replace' ? current.filter((i) => i.element.source === 'live-page') : [];
       const kept =
         mode === 'replace' ? current.filter((i) => i.element.source !== 'live-page') : current;
       const seen = new Set(kept.map((i) => localKey(i.element)));
-      const added = incoming.filter((e) => {
-        const key = localKey(e);
+      const added = incoming.filter(({ element }) => {
+        const key = localKey(element);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
@@ -197,18 +241,27 @@ export function useInspection(): InspectionApi {
           text: `At most ${INSPECTION_LIMITS.maxElementsPerInspection} elements can be selected.`,
         });
       }
-      const next = [...kept, ...accepted.map((element) => ({ element }))];
+      const origin = originRef.current;
+      const next: SelectedItem[] = [
+        ...kept,
+        ...accepted.map(({ element, locators }) => ({
+          element,
+          ...(locators ? { locators } : {}),
+          ...(tabId !== undefined && element.source === 'live-page' ? { tabId } : {}),
+          ...(origin && element.source === 'live-page' ? { pageOrigin: origin } : {}),
+        })),
+      ];
       itemsRef.current = next;
       setItems(next);
       if (removed.length > 0) syncRemove(removed);
-      if (accepted.length > 0) syncAdd(accepted);
+      if (accepted.length > 0) syncAdd(accepted.map((a) => a.element));
     },
     [syncAdd, syncRemove],
   );
 
   const addElements = useCallback(
-    (elements: CapturedElement[]) => {
-      applyCaptured(cleanElements(elements), 'append');
+    (elements: IncomingElement[]) => {
+      applyCaptured(cleanIncoming(elements), 'append');
     },
     [applyCaptured],
   );
@@ -259,6 +312,15 @@ export function useInspection(): InspectionApi {
       void refreshTab();
     };
     const onUpdated = (tabId: number, info: { status?: string }): void => {
+      if (info.status === 'loading') {
+        // Locators measured on this tab describe a page state that no longer exists.
+        setItems((prev) => {
+          if (!prev.some((i) => i.tabId === tabId && !i.stale)) return prev;
+          const next = prev.map((i) => (i.tabId === tabId ? { ...i, stale: true } : i));
+          itemsRef.current = next;
+          return next;
+        });
+      }
       if (tabId === pickingRef.current && info.status === 'loading') {
         setPickingTabId(null);
         setNotice({
@@ -269,12 +331,20 @@ export function useInspection(): InspectionApi {
       }
       if (info.status === 'complete' || info.status === 'loading') refresh();
     };
+    // Toolbar-icon click (activeTab granted) announced by our own service worker only.
+    const onSwEvent = (message: unknown, sender: chrome.runtime.MessageSender): boolean => {
+      if (sender.id !== chrome.runtime.id || sender.tab !== undefined) return false;
+      if (ServiceWorkerEventSchema.safeParse(message).success) refresh();
+      return false;
+    };
+    chrome.runtime.onMessage.addListener(onSwEvent);
     chrome.tabs.onActivated.addListener(refresh);
     chrome.tabs.onUpdated.addListener(onUpdated);
     chrome.permissions.onAdded.addListener(refresh);
     chrome.permissions.onRemoved.addListener(refresh);
     chrome.windows.onFocusChanged.addListener(refresh);
     return () => {
+      chrome.runtime.onMessage.removeListener(onSwEvent);
       chrome.tabs.onActivated.removeListener(refresh);
       chrome.tabs.onUpdated.removeListener(onUpdated);
       chrome.permissions.onAdded.removeListener(refresh);
@@ -293,7 +363,12 @@ export function useInspection(): InspectionApi {
       if (!parsed.success) return false;
       const event = parsed.data;
       if (event.type === 'ELEMENTS_CAPTURED') {
-        applyCaptured(cleanElements(event.elements), event.mode);
+        const sets = new Map(event.locatorSets.map((set) => [set.captureId, set]));
+        const incoming = event.elements.map((element) => {
+          const locators = sets.get(element.captureId);
+          return locators ? { element, locators } : { element };
+        });
+        applyCaptured(cleanIncoming(incoming), event.mode, sender.tab.id);
         setNotice({ kind: 'idle' });
       } else {
         setPickingTabId(null);
@@ -357,6 +432,95 @@ export function useInspection(): InspectionApi {
     setNotice({ kind: 'success', text: 'Inspection stopped.' });
   }, []);
 
+  // ---- Locator re-validation and testing ------------------------------------------------------
+  const revalidate = useCallback(async (captureId: string) => {
+    const item = itemsRef.current.find((i) => i.element.captureId === captureId);
+    if (item?.element.source !== 'live-page' || item.tabId === undefined) {
+      setNotice({
+        kind: 'error',
+        code: 'INSPECT_PAGE_NOT_ACCESSIBLE',
+        text: 'Only elements captured from a live page can be re-validated.',
+      });
+      return;
+    }
+    const candidates = (item.locators?.candidates ?? [])
+      .filter((c) => c.scope === 'document' && c.uniqueness === 'unique')
+      .slice(0, LOCATOR_LIMITS.maxLocatorsPerRequest)
+      .map((c) => ({ strategy: c.strategy, expression: c.expression }));
+    setNotice({ kind: 'busy' });
+    const result = await revalidateLocators(item.tabId, captureId, candidates, {
+      tagName: item.element.tagName,
+      attributes: item.element.attributes,
+    });
+    if (!result.ok) {
+      setNotice({ kind: 'error', code: result.error.code, text: result.error.message });
+      return;
+    }
+    const data = result.data;
+    const at = new Date().toISOString();
+    const update = (patch: (i: SelectedItem) => SelectedItem): void => {
+      const next = itemsRef.current.map((i) => (i.element.captureId === captureId ? patch(i) : i));
+      itemsRef.current = next;
+      setItems(next);
+    };
+    if (!data.found) {
+      update((i) => ({ ...i, stale: true, revalidation: { at, stale: true } }));
+      setNotice({ kind: 'error', code: 'INSPECT_ELEMENT_NOT_FOUND', text: data.reason });
+      return;
+    }
+    const locators = sanitizeLocatorSet(data.locators);
+    update((i) => {
+      const rest: SelectedItem = { ...i };
+      delete rest.stale;
+      return {
+        ...rest,
+        ...(locators ? { locators } : {}),
+        revalidation: {
+          at,
+          stale: data.stale,
+          ...(data.foundBy ? { foundBy: data.foundBy } : {}),
+          ...(data.fingerprintMatch !== undefined
+            ? { fingerprintMatch: data.fingerprintMatch }
+            : {}),
+        },
+      };
+    });
+    setNotice({
+      kind: 'success',
+      text: data.stale
+        ? 'Page changed since capture: element re-found by locator (identity not verifiable).'
+        : 'Re-validated against the current page.',
+    });
+  }, []);
+
+  const runTest = useCallback(
+    async (
+      locator: LocatorInput,
+      captureId?: string,
+    ): Promise<MessageResult<LocatorTestResult>> => {
+      const target = captureId
+        ? itemsRef.current.find((i) => i.element.captureId === captureId)
+        : undefined;
+      const tabId = target?.tabId ?? tab?.tabId;
+      if (tabId === undefined || (!target && !tab?.hostPermissionGranted)) {
+        return {
+          ok: false,
+          error: {
+            code: 'INSPECT_PERMISSION_REQUIRED',
+            message: 'Open the page and grant site access (click Inspect once) before testing.',
+          },
+        };
+      }
+      return testLocator(tabId, locator, captureId);
+    },
+    [tab],
+  );
+
+  const clearTest = useCallback(() => {
+    const tabId = tab?.tabId;
+    if (tabId !== undefined) void clearTestHighlights(tabId);
+  }, [tab]);
+
   return {
     tab,
     tabError,
@@ -370,5 +534,8 @@ export function useInspection(): InspectionApi {
     clearAll,
     addElements,
     refreshTab,
+    revalidate,
+    testLocator: runTest,
+    clearTest,
   };
 }

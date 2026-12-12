@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { JSDOM, VirtualConsole } from 'jsdom';
 import {
   DOM_LIMITS,
   describeFrame,
@@ -11,46 +10,24 @@ import {
   type NormalizeDomResponse,
   type ShadowBoundary,
 } from '@ai-locator/shared';
-import { AppError } from '../errors.js';
+import { selectAll, withInertDocument } from './inert-html.js';
 
 export interface NormalizeDeps {
   now: () => Date;
   newId?: () => string;
 }
 
-/**
- * Parses untrusted HTML in an inert jsdom document and extracts normalised elements.
- * Security: scripts are NOT executed (no `runScripts`), sub-resources are NOT fetched
- * (no `resources`), and the virtual console swallows page errors so page content never reaches logs.
- */
+/** Parses untrusted HTML in an inert jsdom document (see withInertDocument) and extracts elements. */
 export function normalizeHtml(
   request: NormalizeDomRequest,
   deps: NormalizeDeps,
 ): NormalizeDomResponse {
   const newId = deps.newId ?? randomUUID;
-  const dom = new JSDOM(request.html, {
-    contentType: 'text/html',
-    virtualConsole: new VirtualConsole(),
-  });
-  try {
-    const { document } = dom.window;
-    const elementCount = document.getElementsByTagName('*').length;
-    if (elementCount > DOM_LIMITS.maxDocumentElements) {
-      throw new AppError(
-        422,
-        'DOM_TOO_COMPLEX',
-        `Document has more than ${DOM_LIMITS.maxDocumentElements} elements; paste a smaller fragment`,
-      );
-    }
-
+  return withInertDocument(request.html, (document, elementCount) => {
     const warnings: string[] = [];
     let matches: Element[];
     if (request.selector !== undefined) {
-      try {
-        matches = Array.from(document.querySelectorAll(request.selector));
-      } catch {
-        throw new AppError(400, 'DOM_INVALID_SELECTOR', 'selector is not a valid CSS selector');
-      }
+      matches = selectAll(document, request.selector, 'selector', elementCount);
     } else {
       const first = document.body.firstElementChild;
       matches = first ? [first] : [];
@@ -87,9 +64,7 @@ export function normalizeHtml(
       boundaries,
       warnings: warnings.slice(0, DOM_LIMITS.maxWarnings),
     };
-  } finally {
-    dom.window.close();
-  }
+  });
 }
 
 function collectBoundaries(document: Document): NormalizeDomResponse['boundaries'] {
@@ -112,7 +87,8 @@ function collectBoundaries(document: Document): NormalizeDomResponse['boundaries
     if (template.parentElement) push(template.parentElement, mode);
   }
   // Declarative shadow DOM attached by the parser (open roots are visible via .shadowRoot).
-  for (const el of Array.from(document.getElementsByTagName('*'))) {
+  // Static NodeList: indexing jsdom's live HTMLCollection is quadratic on large documents.
+  for (const el of Array.from(document.querySelectorAll('*'))) {
     const root = el.shadowRoot;
     if (root && isShadowRoot(root)) push(el, root.mode);
   }

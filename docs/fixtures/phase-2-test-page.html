@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>AI Locator - Phase 2 test page</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 24px;
+        max-width: 900px;
+      }
+      section {
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 16px;
+      }
+      h2 {
+        font-size: 1rem;
+        margin-top: 0;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .expect {
+        color: #555;
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Phase 2 test page: locators</h1>
+    <p>Each section states the expected best locator and the checks to look for.</p>
+
+    <section id="case-test-attribute">
+      <h2>1. Test attribute beats a generated id</h2>
+      <div class="row">
+        <button id="ember482" data-testid="checkout-button" type="button">Checkout</button>
+      </div>
+      <p class="expect">
+        Best: <code>[data-testid='checkout-button']</code>. The <code>id ember482</code> candidate
+        is flagged "dynamic risk: high".
+      </p>
+    </section>
+
+    <section id="case-unique-vs-ambiguous">
+      <h2>2. Unique vs ambiguous (multiple matches)</h2>
+      <div id="cart-summary" class="row">
+        <span>Cart summary</span>
+        <button class="btn apply-btn" type="button">Apply</button>
+      </div>
+      <div class="row">
+        <span>Gift card</span>
+        <button class="btn apply-btn" type="button">Apply</button>
+      </div>
+      <p class="expect">
+        On the first Apply: <code>className apply-btn</code> shows "2 matches" (score capped at 40);
+        <code>div#cart-summary button.btn</code> is unique and verified.
+      </p>
+    </section>
+
+    <section id="case-labels">
+      <h2>3. Form controls and labels</h2>
+      <div class="row">
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" value="someone@example.com" />
+      </div>
+      <div class="row">
+        <label>Remember me <input type="checkbox" name="remember" /></label>
+      </div>
+      <p class="expect">
+        Email: <code>//label[normalize-space()='Email address']/following::input[1]</code> appears;
+        the value (an e-mail) never appears in any locator. Checkbox:
+        <code>//label[normalize-space()='Remember me']//input</code>.
+      </p>
+    </section>
+
+    <section id="case-links">
+      <h2>4. Links</h2>
+      <div class="row">
+        <a href="/docs/getting-started">Read the getting started guide</a>
+        <a href="/account?token=abc123secret">My account</a>
+      </div>
+      <p class="expect">
+        First link: <code>linkText</code>, <code>partialLinkText</code> and
+        <code>a[href='/docs/getting-started']</code>. Second link: no href locator (it has a query
+        string); "token" never appears.
+      </p>
+    </section>
+
+    <section id="case-dynamic">
+      <h2>5. Generated ids and classes</h2>
+      <div class="row">
+        <button id=":r3:" type="button">React id</button>
+        <button id="mui-42" class="Button_primary__3xK9a" type="button">MUI + CSS module</button>
+      </div>
+      <p class="expect">
+        Both ids are flagged as generated; the hashed class is not used as a locator.
+      </p>
+    </section>
+
+    <section id="case-quotes">
+      <h2>6. Text with both quote kinds</h2>
+      <div class="row">
+        <button type="button">He said "it's fine"</button>
+      </div>
+      <p class="expect">The text XPath uses <code>concat(...)</code> and is verified (1 match).</p>
+    </section>
+
+    <section id="case-rerender">
+      <h2>7. Re-render (stale locators + re-validation)</h2>
+      <div id="rerender-box" class="row">
+        <button id="save-profile" name="save" data-render="1" type="button">Save profile</button>
+      </div>
+      <div class="row">
+        <button id="do-rerender" type="button">Re-render the Save button</button>
+      </div>
+      <p class="expect">
+        Select "Save profile", press Esc, click "Re-render", then "Re-validate on page": the element
+        is re-found by locator, "identity cannot be verified", "attributes differ" and the evidence
+        line lists <code>data-render (changed)</code>. Reload the page (data-render is 1 again) and
+        re-validate: re-found with "attributes match: likely the same element".
+      </p>
+    </section>
+
+    <section id="case-shadow">
+      <h2>8. Shadow DOM</h2>
+      <div class="row">
+        <open-widget id="open-host"></open-widget>
+      </div>
+      <p class="expect">
+        Inner button: only CSS/id strategies; the shadow host chain shows
+        <code>open-widget#open-host</code>.
+      </p>
+    </section>
+
+    <script>
+      class OpenWidget extends HTMLElement {
+        constructor() {
+          super();
+          const root = this.attachShadow({ mode: 'open' });
+          root.innerHTML = '<button id="shadow-btn" type="button">Open shadow button</button>';
+        }
+      }
+      customElements.define('open-widget', OpenWidget);
+
+      let renders = 1;
+      document.getElementById('do-rerender').addEventListener('click', () => {
+        renders += 1;
+        const box = document.getElementById('rerender-box');
+        const fresh = document.createElement('button');
+        fresh.id = 'save-profile';
+        fresh.name = 'save';
+        fresh.type = 'button';
+        fresh.setAttribute('data-render', String(renders));
+        fresh.textContent = 'Save profile';
+        box.replaceChildren(fresh);
+      });
+    </script>
+  </body>
+</html>

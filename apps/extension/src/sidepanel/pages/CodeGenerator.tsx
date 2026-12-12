@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { InspectionToolbar } from '../components/InspectionToolbar';
+import { LocatorTester } from '../components/LocatorTester';
 import { ManualHtmlPanel } from '../components/ManualHtmlPanel';
 import { SelectedElements } from '../components/SelectedElements';
 import { StatusLine, type Status } from '../components/StatusLine';
@@ -32,9 +33,10 @@ export function CodeGenerator(): React.JSX.Element {
     <div className="page">
       <InspectionToolbar api={api} />
       <SelectedElements api={api} />
+      <LocatorTester api={api} />
       <ManualHtmlPanel
-        onAdd={(result) => {
-          api.addElements(result.elements);
+        onAdd={(elements) => {
+          api.addElements(elements);
         }}
       />
       <details className="card">

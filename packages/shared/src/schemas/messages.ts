@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { ErrorCodeSchema } from '../errors.js';
 import { DOM_LIMITS } from '../limits.js';
-import { CapturedElementSchema } from './dom.js';
+import { AttributesSchema, CapturedElementSchema, TagNameSchema } from './dom.js';
+import { LOCATOR_LIMITS } from '../limits.js';
+import { LocatorInputSchema, LocatorSetSchema } from './locators.js';
 
 /**
  * Internal extension messaging contracts.
@@ -17,6 +19,19 @@ export const PageConnectionCheckRequestSchema = z
 
 const TabIdSchema = z.int().nonnegative().max(2_147_483_647);
 
+/** Fields shared by the side-panel request and the content-script command. */
+const RevalidateFields = {
+  captureId: z.uuid(),
+  /** Candidates from the previous capture, best first; used to re-find the element after a reload. */
+  candidates: z.array(LocatorInputSchema).max(LOCATOR_LIMITS.maxLocatorsPerRequest),
+  previous: z.strictObject({ tagName: TagNameSchema, attributes: AttributesSchema }),
+};
+const TestLocatorFields = {
+  locator: LocatorInputSchema,
+  /** When set, also report whether the locator resolves to this captured element. */
+  captureId: z.uuid().optional(),
+};
+
 export const ServiceWorkerRequestSchema = z.discriminatedUnion('type', [
   SwPingRequestSchema,
   PageConnectionCheckRequestSchema,
@@ -25,6 +40,13 @@ export const ServiceWorkerRequestSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('STOP_INSPECTION'), tabId: TabIdSchema }),
   z.strictObject({ type: z.literal('UNMARK_ELEMENT'), tabId: TabIdSchema, captureId: z.uuid() }),
   z.strictObject({ type: z.literal('CLEAR_MARKS'), tabId: TabIdSchema }),
+  z.strictObject({
+    type: z.literal('REVALIDATE_LOCATORS'),
+    tabId: TabIdSchema,
+    ...RevalidateFields,
+  }),
+  z.strictObject({ type: z.literal('TEST_LOCATOR'), tabId: TabIdSchema, ...TestLocatorFields }),
+  z.strictObject({ type: z.literal('CLEAR_TEST_HIGHLIGHTS'), tabId: TabIdSchema }),
 ]);
 export type ServiceWorkerRequest = z.infer<typeof ServiceWorkerRequestSchema>;
 
@@ -36,6 +58,9 @@ export const ContentRequestSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('PICKER_STOP') }),
   z.strictObject({ type: z.literal('PICKER_UNMARK'), captureId: z.uuid() }),
   z.strictObject({ type: z.literal('PICKER_CLEAR') }),
+  z.strictObject({ type: z.literal('LOCATORS_REVALIDATE'), ...RevalidateFields }),
+  z.strictObject({ type: z.literal('LOCATOR_TEST'), ...TestLocatorFields }),
+  z.strictObject({ type: z.literal('LOCATOR_TEST_CLEAR') }),
 ]);
 export type ContentRequest = z.infer<typeof ContentRequestSchema>;
 
@@ -46,6 +71,8 @@ export const ContentEventSchema = z.discriminatedUnion('type', [
     /** replace = plain click/drag (new selection), append = Shift held. */
     mode: z.enum(['replace', 'append']),
     elements: z.array(CapturedElementSchema).min(1).max(DOM_LIMITS.maxAreaElements),
+    /** Locators measured on the live page, keyed by captureId. */
+    locatorSets: z.array(LocatorSetSchema).max(DOM_LIMITS.maxAreaElements),
   }),
   z.strictObject({
     type: z.literal('PICKER_STOPPED'),
@@ -53,6 +80,13 @@ export const ContentEventSchema = z.discriminatedUnion('type', [
   }),
 ]);
 export type ContentEvent = z.infer<typeof ContentEventSchema>;
+
+// ---- Service worker -> side panel (events) ---------------------------------------------------
+/** Sent after a toolbar-icon click granted temporary (activeTab) access to the current tab. */
+export const ServiceWorkerEventSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('TAB_ACCESS_CHANGED') }),
+]);
+export type ServiceWorkerEvent = z.infer<typeof ServiceWorkerEventSchema>;
 
 // ---- Payloads --------------------------------------------------------------------------------
 export const SwPingDataSchema = z

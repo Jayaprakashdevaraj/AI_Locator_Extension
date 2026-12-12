@@ -1,0 +1,31 @@
+# ADR-005: Where locators are generated and measured
+
+- Status: Accepted (Phase 2)
+- Context: The architecture requires that a locator's match count is **measured against the actual DOM** (§11.3) and that uniqueness is never inferred from the expression. Only the browser has the live DOM. The companion only ever sees pasted HTML. jsdom (used by the companion) evaluates XPath and `:nth-*` / `:has()` selectors in super-linear time: about 200 ms per `//` query at 3,000 elements, and several seconds at 20,000.
+- Decision:
+  - **One engine, two runtimes.** The locator engine (`packages/shared/src/locators`) uses only standard DOM APIs. It runs:
+    - in the **content script** for live pages, measured with Chrome's native `querySelectorAll` / `document.evaluate`;
+    - in the **companion** for pasted HTML, measured in an inert jsdom (`POST /locators/generate`, `POST /locators/validate`).
+  - **The companion never receives live DOM.** Live-page results are labelled `context: live-page` and are only sent to the companion when the user saves them to the library.
+  - **Measurements are explicit:**
+    - `matchCount` is absent when not measured, and `uniqueness` is then `unknown`.
+    - `intendedElement` is `verified` only when the single match is the selected node (DOM identity).
+    - After a reload, the original node is gone, so identity cannot be proven. Re-found elements are therefore never reported as verified. A fingerprint comparison is reported as "likely the same element" or "attributes differ".
+  - **Validation states follow §11.2.** A later state is never inferred from an earlier one. Large pasted documents get `syntax-validated` (the query is compiled, not run) for expensive queries rather than a guessed count.
+  - **Stability is always an estimate.** `snapshots: 1` after capture. Re-validation adds a second snapshot and per-attribute evidence (changed / unchanged / added / removed), which is still described as evidence, not proof.
+  - **Scoring uses the §7.4 weights** (30/25/15/15/10/5), with hard caps:
+    - no match → 0;
+    - wrong element → ≤ 10;
+    - ambiguous → ≤ 40;
+    - not measured → ≤ 50.
+    - Every candidate carries a per-dimension breakdown and rationale.
+  - **Privacy:** a value is used inside a locator only if redaction would leave it unchanged, the attribute name is not sensitive, and it is not a form value. The library re-checks every stored text field.
+  - **Time limits:**
+    - Live pages: a 250 ms measurement budget per element.
+    - Companion: a 3 s budget per generate request, and 2 s of expensive queries per validate request.
+    - On pasted documents above 2,000 elements, XPath and `:nth-*` / `:has()` are syntax-checked only, and `:nth-*` / `:has()` **target** selectors are refused (422).
+  - **Locator library:** a JSON file in the companion data directory. It uses atomic writes, serialised mutations, and optimistic concurrency (ETag / `If-Match`, required on update → 428 without it, 412 on conflict). It keeps the last 20 versions per entry. Duplicate detection uses strategy + expression + group (case-insensitive group). Import is all-or-nothing. A corrupt file is moved aside, never overwritten.
+- Consequences:
+  - Live-page and pasted-HTML results have identical shapes and can be compared directly.
+  - Pasted HTML larger than 2,000 elements gives weaker evidence for XPath; the UI says so and points to the live page.
+  - Selenium cannot use XPath or link text inside shadow roots, so those strategies are not generated there. A shadow host chain is reported instead.

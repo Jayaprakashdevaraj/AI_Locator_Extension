@@ -20,7 +20,10 @@ export function CompanionPairing(): React.JSX.Element {
       return;
     }
     setStatus({ kind: 'busy' });
-    const res = await apiRequest('/system/info', SystemInfoResponseSchema, { token });
+    const res = await apiRequest('/system/handshake', SystemInfoResponseSchema, {
+      method: 'POST',
+      token,
+    });
     if (!res.ok || !res.data) {
       setStatus({
         kind: 'error',
@@ -48,7 +51,7 @@ export function CompanionPairing(): React.JSX.Element {
       setStatus({ kind: 'success', text: 'Companion is running. Paste the token to pair.' });
       return;
     }
-    const res = await apiRequest('/system/info', SystemInfoResponseSchema);
+    const res = await apiRequest('/system/handshake', SystemInfoResponseSchema, { method: 'POST' });
     setStatus(
       res.ok && res.data
         ? { kind: 'success', text: `Connected and paired (contract ${res.data.contractVersion}).` }

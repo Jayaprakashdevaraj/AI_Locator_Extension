@@ -273,3 +273,114 @@ details.card summary {
   cursor: pointer;
   font-weight: 600;
 }
+
+/* ---- Phase 2: locators and library ---------------------------------------------------- */
+.badge-warn {
+  border-color: #e37400;
+  color: #b06000;
+}
+
+.badge-err {
+  border-color: var(--err);
+  color: var(--err);
+}
+
+.locators {
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.locators-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.locators-head h3 {
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.locator-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: grid;
+  gap: 8px;
+}
+
+.locator-row {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: grid;
+  gap: 4px;
+}
+
+.locator-weak {
+  opacity: 0.85;
+}
+
+.locator-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.locator-score {
+  font-weight: 600;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.locator-expr {
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.why summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
+.why ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.notes {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.save-form,
+.tester {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.file-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+button.danger {
+  border-color: var(--err);
+  color: var(--err);
+}

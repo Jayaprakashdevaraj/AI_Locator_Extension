@@ -1,26 +1,11 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { API_PREFIX, SettingsSchema, type SettingsResponse } from '@ai-locator/shared';
-import { AppError } from '../errors.js';
+import { parseIfMatch, setEtag } from '../http/if-match.js';
 import { parseOrThrow } from '../http/validate.js';
 import type { SettingsService } from '../settings/settings-service.js';
 
-const IF_MATCH = /^"(\d{1,15})"$/;
-
-function parseIfMatch(header: string | undefined): number | undefined {
-  if (header === undefined) return undefined;
-  const match = IF_MATCH.exec(header.trim());
-  if (!match?.[1]) {
-    throw new AppError(
-      400,
-      'VALIDATION_INVALID_REQUEST',
-      'If-Match must be a quoted revision number, e.g. "3"',
-    );
-  }
-  return Number(match[1]);
-}
-
 function withEtag(reply: FastifyReply, response: SettingsResponse): SettingsResponse {
-  void reply.header('etag', `"${response.revision}"`);
+  setEtag(reply, response.revision);
   return response;
 }
 

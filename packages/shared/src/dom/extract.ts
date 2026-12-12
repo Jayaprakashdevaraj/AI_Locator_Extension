@@ -251,8 +251,11 @@ function rawAccessibleName(
 
 function ownText(el: Element): string {
   let text = '';
-  for (const node of Array.from(el.childNodes).slice(0, 50)) {
+  // Walk siblings directly: indexing live NodeLists is O(n) per item in jsdom (quadratic overall).
+  let node = el.firstChild;
+  for (let i = 0; node && i < 50; i += 1) {
     if (node.nodeType === 3) text += ` ${node.textContent ?? ''}`;
+    node = node.nextSibling;
   }
   return text;
 }
@@ -434,13 +437,18 @@ export function extractElement(el: Element, options: ExtractOptions): CapturedEl
 
   const siblingSummary: DomNodeSummary[] = [];
   const siblingRedactions: Redaction[] = [];
-  const siblings = el.parentElement ? Array.from(el.parentElement.children) : [];
-  for (const sibling of siblings) {
-    if (sibling === el) continue;
-    if (siblingSummary.length >= DOM_LIMITS.maxSiblings) break;
-    const { summary, redactions } = summarise(sibling, `siblingSummary[${siblingSummary.length}].`);
-    siblingSummary.push(summary);
-    siblingRedactions.push(...redactions);
+  // Walk siblings directly and stop early: Array.from(parent.children) is quadratic in jsdom.
+  let sibling = el.parentElement?.firstElementChild ?? null;
+  while (sibling && siblingSummary.length < DOM_LIMITS.maxSiblings) {
+    if (sibling !== el) {
+      const { summary, redactions } = summarise(
+        sibling,
+        `siblingSummary[${siblingSummary.length}].`,
+      );
+      siblingSummary.push(summary);
+      siblingRedactions.push(...redactions);
+    }
+    sibling = sibling.nextElementSibling;
   }
 
   const shadowPath = shadowPathOf(el);

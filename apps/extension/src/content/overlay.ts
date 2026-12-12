@@ -6,6 +6,7 @@ const STYLE = `
   .box { position: fixed; box-sizing: border-box; pointer-events: none; }
   .hover { border: 2px solid #1a73e8; background: rgba(26, 115, 232, 0.12); }
   .marker { border: 2px dashed #188038; background: rgba(24, 128, 56, 0.10); }
+  .test { border: 2px solid #e37400; background: rgba(227, 116, 0, 0.18); }
   .area { border: 1px dashed #e37400; background: rgba(227, 116, 0, 0.10); }
   .label {
     position: fixed; pointer-events: none; max-width: 60vw; overflow: hidden; white-space: nowrap;
@@ -33,7 +34,7 @@ export class Overlay {
   private readonly area: HTMLDivElement;
   private readonly markers = new Map<string, HTMLDivElement>();
 
-  constructor() {
+  constructor(options: { banner?: string | null } = {}) {
     this.host = document.createElement('div');
     this.host.setAttribute('data-ai-locator-overlay', '');
     const shadow = this.host.attachShadow({ mode: 'closed' });
@@ -43,13 +44,19 @@ export class Overlay {
     this.hover = this.div('box hover');
     this.label = this.div('label');
     this.area = this.div('box area');
-    const banner = this.div('banner');
-    banner.textContent =
-      'AI Locator: click to select · Shift+click to add · Alt+drag for area · Esc to stop';
     this.hover.hidden = true;
     this.label.hidden = true;
     this.area.hidden = true;
-    this.layer.append(this.hover, this.label, this.area, banner);
+    this.layer.append(this.hover, this.label, this.area);
+    const bannerText =
+      options.banner === undefined
+        ? 'AI Locator: click to select · Shift+click to add · Alt+drag for area · Esc to stop'
+        : options.banner;
+    if (bannerText) {
+      const banner = this.div('banner');
+      banner.textContent = bannerText;
+      this.layer.append(banner);
+    }
     shadow.append(style, this.layer);
     document.documentElement.append(this.host);
   }
@@ -92,10 +99,10 @@ export class Overlay {
     this.area.hidden = true;
   }
 
-  setMarker(id: string, rect: DOMRect): void {
+  setMarker(id: string, rect: DOMRect, kind: 'marker' | 'test' = 'marker'): void {
     let marker = this.markers.get(id);
     if (!marker) {
-      marker = this.div('box marker');
+      marker = this.div(`box ${kind}`);
       this.markers.set(id, marker);
       this.layer.append(marker);
     }

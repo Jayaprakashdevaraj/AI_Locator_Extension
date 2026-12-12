@@ -1,4 +1,5 @@
 import '../shared/zod-config';
+import type { ServiceWorkerEvent } from '@ai-locator/shared';
 import { CONTENT_SCRIPT_FILE, SIDE_PANEL_PATH } from '../shared/constants';
 import { routeMessage, type RouterDeps } from './message-router';
 
@@ -19,14 +20,28 @@ const deps: RouterDeps = {
   sendToContent: (tabId, message) => chrome.tabs.sendMessage(tabId, message, { frameId: 0 }),
 };
 
-function enableSidePanelOnActionClick(): void {
-  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {
-    // Non-fatal: the user can still open the panel from the browser's side panel menu.
+// We open the panel ourselves from action.onClicked instead of `openPanelOnActionClick`:
+// the click then reliably grants `activeTab` for the current tab on every click (even when the
+// panel is already open), which lets the panel read the tab URL and request per-site access.
+function useManualSidePanelOpening(): void {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {
+    // Non-fatal: onClicked below still opens the panel.
   });
 }
 
-chrome.runtime.onInstalled.addListener(enableSidePanelOnActionClick);
-chrome.runtime.onStartup.addListener(enableSidePanelOnActionClick);
+chrome.runtime.onInstalled.addListener(useManualSidePanelOpening);
+chrome.runtime.onStartup.addListener(useManualSidePanelOpening);
+
+chrome.action.onClicked.addListener((tab) => {
+  // sidePanel.open must run synchronously inside the user gesture: no awaits before it.
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {
+    // Non-fatal: the panel may already be open or the window may be closing.
+  });
+  const event: ServiceWorkerEvent = { type: 'TAB_ACCESS_CHANGED' };
+  chrome.runtime.sendMessage(event).catch(() => {
+    // No listener yet (panel still loading): the panel refreshes on mount anyway.
+  });
+});
 
 // External messages (other extensions / web pages) are never accepted: no onMessageExternal
 // listener is registered and `externally_connectable` is not declared in the manifest.

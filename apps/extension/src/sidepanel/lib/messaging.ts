@@ -1,12 +1,17 @@
 import {
   ContentPingDataSchema,
+  LocatorTestResultSchema,
   messageResultSchema,
   PickerStateDataSchema,
+  RevalidateResultSchema,
   SwPingDataSchema,
   TabContextDataSchema,
   type ContentPingData,
+  type LocatorInput,
+  type LocatorTestResult,
   type MessageResult,
   type PickerStateData,
+  type RevalidateResult,
   type ServiceWorkerRequest,
   type SwPingData,
   type TabContextData,
@@ -61,3 +66,27 @@ export const unmarkElement = (
 
 export const clearMarks = (tabId: number): Promise<MessageResult<PickerStateData>> =>
   send({ type: 'CLEAR_MARKS', tabId }, PickerStateDataSchema);
+
+export const revalidateLocators = (
+  tabId: number,
+  captureId: string,
+  candidates: LocatorInput[],
+  previous: { tagName: string; attributes: Record<string, string> },
+): Promise<MessageResult<RevalidateResult>> =>
+  send(
+    { type: 'REVALIDATE_LOCATORS', tabId, captureId, candidates, previous },
+    RevalidateResultSchema,
+  );
+
+export const testLocator = (
+  tabId: number,
+  locator: LocatorInput,
+  captureId?: string,
+): Promise<MessageResult<LocatorTestResult>> =>
+  send(
+    { type: 'TEST_LOCATOR', tabId, locator, ...(captureId !== undefined ? { captureId } : {}) },
+    LocatorTestResultSchema,
+  );
+
+export const clearTestHighlights = (tabId: number): Promise<MessageResult<PickerStateData>> =>
+  send({ type: 'CLEAR_TEST_HIGHLIGHTS', tabId }, PickerStateDataSchema);

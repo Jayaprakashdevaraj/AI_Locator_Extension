@@ -15,13 +15,18 @@ export function registerSystemRoutes(app: FastifyInstance): void {
     return { status: 'ok' };
   });
 
-  app.get(`${API_PREFIX}/system/info`, (): SystemInfoResponse => {
-    return {
-      name: COMPANION_NAME,
-      version: COMPANION_VERSION,
-      contractVersion: CONTRACT_VERSION,
-      uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
-      capabilities: ['settings', 'dom-normalize', 'inspections'],
-    };
+  const info = (): SystemInfoResponse => ({
+    name: COMPANION_NAME,
+    version: COMPANION_VERSION,
+    contractVersion: CONTRACT_VERSION,
+    uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
+    capabilities: ['settings', 'dom-normalize', 'inspections', 'locators', 'library'],
   });
+
+  app.get(`${API_PREFIX}/system/info`, info);
+
+  // Same payload via POST, used for pairing. Chrome omits `Origin` on extension GET requests
+  // but sends it on POST, so this verifies the token AND the origin allow-list in one call.
+  // No request body is accepted.
+  app.post(`${API_PREFIX}/system/handshake`, { bodyLimit: 1 }, info);
 }

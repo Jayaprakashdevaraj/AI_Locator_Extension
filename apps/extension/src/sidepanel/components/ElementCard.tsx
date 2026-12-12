@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import type { CapturedElement, DomNodeSummary } from '@ai-locator/shared';
+import type { DomNodeSummary } from '@ai-locator/shared';
+import type { SelectedItem } from '../state/useInspection';
+import { LocatorList } from './LocatorList';
 
 function shortLabel(tagName: string, attributes: Record<string, string>): string {
   let label = tagName;
@@ -15,14 +17,16 @@ function summaryLabel(node: DomNodeSummary): string {
 
 /** Renders one captured element. All values are rendered as React text (never as HTML). */
 export function ElementCard({
-  element,
-  synced,
+  item,
   onRemove,
+  onRevalidate,
 }: {
-  element: CapturedElement;
-  synced: boolean;
+  item: SelectedItem;
   onRemove: () => void;
+  onRevalidate?: () => void;
 }): React.JSX.Element {
+  const { element } = item;
+  const synced = item.elementId !== undefined;
   const [open, setOpen] = useState(false);
   const detailsId = `details-${element.captureId}`;
 
@@ -53,6 +57,7 @@ export function ElementCard({
           ))}
         </ul>
       )}
+      <LocatorList item={item} {...(onRevalidate ? { onRevalidate } : {})} />
       <div className="row">
         <button
           type="button"

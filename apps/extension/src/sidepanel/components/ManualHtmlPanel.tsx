@@ -1,30 +1,35 @@
 import { useState } from 'react';
 import {
   DOM_LIMITS,
-  NormalizeDomResponseSchema,
-  type NormalizeDomResponse,
+  GenerateLocatorsResponseSchema,
+  type GenerateLocatorsResponse,
 } from '@ai-locator/shared';
 import { apiRequest } from '../lib/companion-client';
+import type { IncomingElement } from '../state/useInspection';
 import { StatusLine, type Status } from './StatusLine';
 
-/** Manual HTML/DOM input (architecture §4.1, decision 23). Parsed by the companion in an inert jsdom. */
+/**
+ * Manual HTML/DOM input (architecture §4.1, decision 23). The companion parses it in an inert
+ * jsdom, extracts the element(s) and generates + measures locators against that HTML.
+ */
 export function ManualHtmlPanel({
   onAdd,
 }: {
-  onAdd: (result: NormalizeDomResponse) => void;
+  onAdd: (elements: IncomingElement[]) => void;
 }): React.JSX.Element {
   const [html, setHtml] = useState('');
   const [selector, setSelector] = useState('');
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
-  const [result, setResult] = useState<NormalizeDomResponse | null>(null);
+  const [result, setResult] = useState<GenerateLocatorsResponse | null>(null);
 
-  const onNormalize = async (): Promise<void> => {
+  const onAnalyse = async (): Promise<void> => {
     setStatus({ kind: 'busy' });
     setResult(null);
     const trimmed = selector.trim();
-    const res = await apiRequest('/dom/normalize', NormalizeDomResponseSchema, {
+    const res = await apiRequest('/locators/generate', GenerateLocatorsResponseSchema, {
       method: 'POST',
-      body: { html, ...(trimmed ? { selector: trimmed } : {}) },
+      // Without a selector, analyse the first top-level element of the fragment.
+      body: trimmed ? { html, selector: trimmed } : { html, selector: 'body > *', maxResults: 1 },
     });
     if (!res.ok || !res.data) {
       setStatus({
@@ -37,7 +42,7 @@ export function ManualHtmlPanel({
     setResult(res.data);
     setStatus({
       kind: 'success',
-      text: `Matched ${res.data.matchCount} element(s)${res.data.truncated ? `, showing ${res.data.returnedCount}` : ''}.`,
+      text: `Matched ${res.data.matchCount} element(s)${res.data.truncated ? `, showing ${res.data.returnedCount}` : ''}. Locators were measured against the pasted HTML.`,
     });
   };
 
@@ -60,7 +65,7 @@ export function ManualHtmlPanel({
         />
       </label>
       <label className="field">
-        <span>CSS selector (optional)</span>
+        <span>CSS selector of the element (optional: first element if empty)</span>
         <input
           type="text"
           value={selector}
@@ -77,48 +82,34 @@ export function ManualHtmlPanel({
           type="button"
           className="primary"
           disabled={html.trim().length === 0}
-          onClick={() => void onNormalize()}
+          onClick={() => void onAnalyse()}
         >
           Analyse HTML
         </button>
-        {result && result.elements.length > 0 && (
+        {result && result.results.length > 0 && (
           <button
             type="button"
             onClick={() => {
-              onAdd(result);
+              onAdd(result.results.map((r) => ({ element: r.element, locators: r.locators })));
               setResult(null);
               setStatus({
                 kind: 'success',
-                text: `Added ${result.elements.length} element(s) to the selection.`,
+                text: `Added ${result.results.length} element(s) to the selection.`,
               });
             }}
           >
-            Add {result.elements.length} to selection
+            Add {result.results.length} to selection
           </button>
         )}
       </div>
       <StatusLine status={status} />
-      {result &&
-        (result.warnings.length > 0 ||
-          result.boundaries.frames.length > 0 ||
-          result.boundaries.shadowHosts.length > 0) && (
-          <ul className="warnings small">
-            {result.warnings.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-            {result.boundaries.frames.length > 0 && (
-              <li>{result.boundaries.frames.length} frame boundary(ies) detected.</li>
-            )}
-            {result.boundaries.shadowHosts.length > 0 && (
-              <li>
-                Shadow roots:{' '}
-                {result.boundaries.shadowHosts
-                  .map((h) => `${h.hostTagName}${h.hostId ? `#${h.hostId}` : ''} [${h.mode}]`)
-                  .join(', ')}
-              </li>
-            )}
-          </ul>
-        )}
+      {result && result.warnings.length > 0 && (
+        <ul className="warnings small">
+          {result.warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

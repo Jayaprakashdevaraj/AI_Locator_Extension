@@ -1,9 +1,11 @@
 import { useState, type KeyboardEvent } from 'react';
 import { CodeGenerator } from './pages/CodeGenerator';
+import { Library } from './pages/Library';
 import { Settings } from './pages/Settings';
 
 const TABS = [
   { id: 'generator', label: 'Code Generator' },
+  { id: 'library', label: 'Library' },
   { id: 'settings', label: 'Settings' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -47,7 +49,7 @@ export function App(): React.JSX.Element {
         ))}
       </div>
       <main>
-        {/* Both panels stay mounted so selections survive tab switches. */}
+        {/* All panels stay mounted so selections survive tab switches. */}
         <div
           id="panel-generator"
           role="tabpanel"
@@ -55,6 +57,14 @@ export function App(): React.JSX.Element {
           hidden={active !== 'generator'}
         >
           <CodeGenerator />
+        </div>
+        <div
+          id="panel-library"
+          role="tabpanel"
+          aria-labelledby="tab-library"
+          hidden={active !== 'library'}
+        >
+          <Library />
         </div>
         <div
           id="panel-settings"

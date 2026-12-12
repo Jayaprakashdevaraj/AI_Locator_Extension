@@ -1,6 +1,6 @@
 {
   "name": "@ai-locator/companion",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Local loopback-only companion API for the AI Locator Generator extension.",
   "type": "module",
@@ -14,7 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-locator/shared": "0.1.0",
+    "@ai-locator/shared": "0.3.0",
     "@fastify/cors": "11.4.3",
     "@fastify/helmet": "13.2.0",
     "@fastify/rate-limit": "11.3.0",
