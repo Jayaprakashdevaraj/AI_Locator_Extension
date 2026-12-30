@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { buildApp, type BuildAppOptions } from '../src/app.js';
 import type { CompanionConfig } from '../src/config.js';
+import { createMemoryBackend } from '../src/llm/key-store.js';
 
 export const TEST_PORT = 47615;
 export const TEST_TOKEN = 'A'.repeat(43);
@@ -18,7 +19,12 @@ export interface TestContext {
 
 export async function createTestApp(
   overrides: Partial<CompanionConfig> = {},
-  extra: Pick<BuildAppOptions, 'inspectionStore'> = {},
+  extra: Partial<
+    Pick<
+      BuildAppOptions,
+      'inspectionStore' | 'secretBackend' | 'adapterFactory' | 'sleep' | 'llmTimeoutMs' | 'now'
+    >
+  > = {},
 ): Promise<TestContext> {
   const dataDir = await mkdtemp(join(tmpdir(), 'ai-locator-test-'));
   const config: CompanionConfig = {
@@ -29,9 +35,17 @@ export async function createTestApp(
     logLevel: 'error',
     rateLimitMax: 1000,
     bodyLimitBytes: 1024 * 1024,
+    enableMockProvider: true,
     ...overrides,
   };
-  const app = await buildApp({ config, token: TEST_TOKEN, logger: false, ...extra });
+  const app = await buildApp({
+    config,
+    token: TEST_TOKEN,
+    logger: false,
+    secretBackend: createMemoryBackend(),
+    sleep: () => Promise.resolve(),
+    ...extra,
+  });
   await app.ready();
   return {
     app,

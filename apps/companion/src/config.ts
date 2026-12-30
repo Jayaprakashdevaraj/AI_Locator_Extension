@@ -30,7 +30,12 @@ const EnvSchema = z.object({
     .transform((p) => (p === '' ? undefined : p))
     .refine((p) => p === undefined || isAbsolute(p), 'must be an absolute path'),
   COMPANION_LOG_LEVEL: LogLevelSchema.default('info'),
-  COMPANION_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(120),
+  COMPANION_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(600),
+  /** Offline test provider for Postman/automated tests. Never enable it in normal use. */
+  COMPANION_ENABLE_MOCK_PROVIDER: z
+    .enum(['true', 'false', ''])
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 export interface CompanionConfig {
@@ -41,6 +46,7 @@ export interface CompanionConfig {
   readonly logLevel: z.infer<typeof LogLevelSchema>;
   readonly rateLimitMax: number;
   readonly bodyLimitBytes: number;
+  readonly enableMockProvider: boolean;
 }
 
 export function defaultDataDir(env: NodeJS.ProcessEnv = process.env): string {
@@ -68,5 +74,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CompanionConfi
     logLevel: e.COMPANION_LOG_LEVEL,
     rateLimitMax: e.COMPANION_RATE_LIMIT_MAX,
     bodyLimitBytes: 1024 * 1024,
+    enableMockProvider: e.COMPANION_ENABLE_MOCK_PROVIDER,
   });
 }

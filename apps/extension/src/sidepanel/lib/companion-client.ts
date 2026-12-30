@@ -53,6 +53,8 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** Use this token instead of the stored one (e.g. to test before saving). */
   token?: string;
+  /** Override the default 10 s timeout (AI calls can take minutes with retries/fallback). */
+  timeoutMs?: number;
 }
 
 /**
@@ -80,7 +82,7 @@ export async function apiRequest<S extends z.ZodType>(
       credentials: 'omit',
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(options.timeoutMs ?? TIMEOUT_MS),
       headers: {
         authorization: `Bearer ${token}`,
         ...(options.body !== undefined ? { 'content-type': 'application/json' } : {}),

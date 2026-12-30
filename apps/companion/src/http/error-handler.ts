@@ -46,6 +46,7 @@ export function registerErrorHandling(app: FastifyInstance): void {
         ...(appError.details ? { details: appError.details } : {}),
       },
     };
+    if (appError.headers) void reply.headers(appError.headers);
     return reply.status(appError.statusCode).send(body);
   });
 

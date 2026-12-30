@@ -1,17 +1,13 @@
 {
   "info": {
     "name": "AI Locator Companion - Phase 0",
-    "description": "Run `npm run companion:token` and paste the value into the collection variable `token`.",
+    "description": "SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. ",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://127.0.0.1:47615/api/v1"
-    },
-    {
-      "key": "token",
-      "value": "PASTE_TOKEN_HERE"
     }
   ],
   "item": [
@@ -147,7 +143,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\"\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
+              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\",\n    \"models\": {\n      \"openai\": null,\n      \"claude\": null,\n      \"groq\": null,\n      \"mock\": null\n    },\n    \"allowFallback\": false,\n    \"claudeRefusalFallback\": true,\n    \"budget\": {\n      \"dailyUsd\": 5,\n      \"monthlyUsd\": 50,\n      \"maxRequestsPerDay\": 500,\n      \"warnAtPercent\": 80\n    }\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -258,7 +254,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\"\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  },\n  \"apiKey\": \"sk-test\"\n}",
+              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\",\n    \"models\": {\n      \"openai\": null,\n      \"claude\": null,\n      \"groq\": null,\n      \"mock\": null\n    },\n    \"allowFallback\": false,\n    \"claudeRefusalFallback\": true,\n    \"budget\": {\n      \"dailyUsd\": 5,\n      \"monthlyUsd\": 50,\n      \"maxRequestsPerDay\": 500,\n      \"warnAtPercent\": 80\n    }\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  },\n  \"apiKey\": \"sk-test\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -303,7 +299,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"defaults\": {\n    \"language\": \"cobol\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\"\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
+              "raw": "{\n  \"defaults\": {\n    \"language\": \"cobol\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\",\n    \"models\": {\n      \"openai\": null,\n      \"claude\": null,\n      \"groq\": null,\n      \"mock\": null\n    },\n    \"allowFallback\": false,\n    \"claudeRefusalFallback\": true,\n    \"budget\": {\n      \"dailyUsd\": 5,\n      \"monthlyUsd\": 50,\n      \"maxRequestsPerDay\": 500,\n      \"warnAtPercent\": 80\n    }\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -348,7 +344,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"groq\",\n    \"secondaryProvider\": \"groq\",\n    \"costPreference\": \"balanced\"\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
+              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"groq\",\n    \"secondaryProvider\": \"groq\",\n    \"costPreference\": \"balanced\",\n    \"models\": {\n      \"openai\": null,\n      \"claude\": null,\n      \"groq\": null,\n      \"mock\": null\n    },\n    \"allowFallback\": false,\n    \"claudeRefusalFallback\": true,\n    \"budget\": {\n      \"dailyUsd\": 5,\n      \"monthlyUsd\": 50,\n      \"maxRequestsPerDay\": 500,\n      \"warnAtPercent\": 80\n    }\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -490,7 +486,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\"\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
+              "raw": "{\n  \"defaults\": {\n    \"language\": \"java\",\n    \"framework\": \"selenium\",\n    \"bdd\": true\n  },\n  \"llm\": {\n    \"primaryProvider\": \"claude\",\n    \"secondaryProvider\": \"openai\",\n    \"costPreference\": \"balanced\",\n    \"models\": {\n      \"openai\": null,\n      \"claude\": null,\n      \"groq\": null,\n      \"mock\": null\n    },\n    \"allowFallback\": false,\n    \"claudeRefusalFallback\": true,\n    \"budget\": {\n      \"dailyUsd\": 5,\n      \"monthlyUsd\": 50,\n      \"maxRequestsPerDay\": 500,\n      \"warnAtPercent\": 80\n    }\n  },\n  \"privacy\": {\n    \"redactSensitiveValues\": true,\n    \"requireConsentBeforeAiTransmission\": true,\n    \"retentionDays\": 30\n  },\n  \"diagnostics\": {\n    \"logLevel\": \"info\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -598,6 +594,43 @@
           }
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// --- common (scripts/postman/build.mjs) ---",
+          "// Token: from the \"AI Locator (local)\" environment (npm run companion:postman) or a Global.",
+          "const rawToken = pm.variables.get('token');",
+          "const cleanToken = (rawToken || '').trim();",
+          "// Copy-pasted tokens often carry an invisible line break, which makes a request unsendable.",
+          "pm.variables.set('token', cleanToken);",
+          "pm.variables.set('tokenProblem', /^[A-Za-z0-9_-]{43}$/.test(cleanToken) ? '' : cleanToken === '' || cleanToken === 'PASTE_TOKEN_HERE' ? 'missing' : 'malformed');",
+          "pm.variables.set('nowIso', new Date().toISOString());",
+          "// --- end common ---"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// --- common (scripts/postman/build.mjs) ---",
+          "const auth = pm.request.auth;",
+          "const sent = auth && auth.type === 'bearer' ? String(auth.parameters().get('token') || '') : null;",
+          "const usesToken = sent !== null && (sent.includes('{{token}}') || sent.trim() === pm.variables.get('token'));",
+          "const problem = pm.variables.get('tokenProblem');",
+          "if (usesToken && (problem || pm.response.code === 401)) {",
+          "  const why = problem === 'missing' ? 'no token was found' : problem === 'malformed' ? 'the token is not the 43-character value' : 'the companion rejected the token (HTTP 401)';",
+          "  pm.test('TOKEN: ' + why + '. Fix: run `npm run companion:postman`, import the file it prints as an environment, and select \"AI Locator (local)\" (top right).', () => pm.expect.fail(problem || 'unauthorized'));",
+          "}",
+          "// --- end common ---"
+        ]
+      }
     }
   ]
 }

@@ -80,6 +80,63 @@ export const LIBRARY_LIMITS = Object.freeze({
   importBodyBytes: 8 * 1024 * 1024,
 });
 
+/** Limits of the LLM gateway and instruction engine (Phase 3). */
+export const LLM_LIMITS = Object.freeze({
+  minApiKeyChars: 20,
+  maxApiKeyChars: 300,
+  maxModelIdChars: 100,
+  /** Instruction text is redacted as a whole, so it is capped at the redaction input limit. */
+  maxInstructionChars: 1000,
+  maxElementsPerParse: 25,
+  maxPlanSteps: 30,
+  maxPlanTextChars: 300,
+  maxPlanValueChars: 200,
+  maxPlanAssumptions: 10,
+  /** Max output tokens requested from a provider (thinking tokens included where they count). */
+  maxOutputTokens: 8000,
+  /** Hard cap on the estimated input size of one request. */
+  maxInputTokens: 30_000,
+  /** Per-attempt provider timeout. */
+  requestTimeoutMs: 90_000,
+  /** Retries per provider for transient failures (rate limit, 5xx, timeout, connection). */
+  maxRetries: 2,
+  backoffBaseMs: 500,
+  backoffMaxMs: 8000,
+  /** A provider Retry-After longer than this is not waited for; the error is returned. */
+  maxRetryAfterMs: 30_000,
+  /** Usage records kept on disk (oldest dropped first). */
+  maxUsageRecords: 5000,
+  maxLiveModels: 100,
+  maxBudgetUsd: 10_000,
+  maxRequestsPerDay: 100_000,
+});
+
+/** Limits of the code generator (Phase 4). */
+export const CODEGEN_LIMITS = Object.freeze({
+  maxIdentifierChars: 60,
+  maxNameChars: 120,
+  maxStepTextChars: 200,
+  maxScenarios: 20,
+  maxStepsPerScenario: 30,
+  maxBackgroundSteps: 10,
+  maxTags: 5,
+  maxExampleColumns: 10,
+  maxExampleRows: 20,
+  maxCellChars: 100,
+  maxTableRows: 20,
+  maxPageMethods: 40,
+  maxStepDefinitions: 60,
+  maxPatternChars: 200,
+  maxPatternParameters: 6,
+  maxExistingFiles: 20,
+  maxExistingFileChars: 100_000,
+  maxExistingTotalChars: 300_000,
+  /** Lines longer than this are skipped by the Java parser (keeps regex work bounded). */
+  maxParsedLineChars: 1000,
+  maxExistingSteps: 500,
+  maxExistingMethods: 1000,
+});
+
 export const INSPECTION_LIMITS = Object.freeze({
   maxSessions: 50,
   maxElementsPerInspection: 100,

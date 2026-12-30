@@ -1,17 +1,13 @@
 {
   "info": {
     "name": "AI Locator Companion - Phase 1 (DOM inspection)",
-    "description": "Run `npm run companion:token` and paste it into the collection variable `token`. Run the folders in order: requests pass ids to each other via collection variables.",
+    "description": "SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. Run the folders in order: requests pass ids to each other via collection variables.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://127.0.0.1:47615/api/v1"
-    },
-    {
-      "key": "token",
-      "value": "PASTE_TOKEN_HERE"
     },
     {
       "key": "capturedElements",
@@ -1196,6 +1192,43 @@
           }
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// --- common (scripts/postman/build.mjs) ---",
+          "// Token: from the \"AI Locator (local)\" environment (npm run companion:postman) or a Global.",
+          "const rawToken = pm.variables.get('token');",
+          "const cleanToken = (rawToken || '').trim();",
+          "// Copy-pasted tokens often carry an invisible line break, which makes a request unsendable.",
+          "pm.variables.set('token', cleanToken);",
+          "pm.variables.set('tokenProblem', /^[A-Za-z0-9_-]{43}$/.test(cleanToken) ? '' : cleanToken === '' || cleanToken === 'PASTE_TOKEN_HERE' ? 'missing' : 'malformed');",
+          "pm.variables.set('nowIso', new Date().toISOString());",
+          "// --- end common ---"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// --- common (scripts/postman/build.mjs) ---",
+          "const auth = pm.request.auth;",
+          "const sent = auth && auth.type === 'bearer' ? String(auth.parameters().get('token') || '') : null;",
+          "const usesToken = sent !== null && (sent.includes('{{token}}') || sent.trim() === pm.variables.get('token'));",
+          "const problem = pm.variables.get('tokenProblem');",
+          "if (usesToken && (problem || pm.response.code === 401)) {",
+          "  const why = problem === 'missing' ? 'no token was found' : problem === 'malformed' ? 'the token is not the 43-character value' : 'the companion rejected the token (HTTP 401)';",
+          "  pm.test('TOKEN: ' + why + '. Fix: run `npm run companion:postman`, import the file it prints as an environment, and select \"AI Locator (local)\" (top right).', () => pm.expect.fail(problem || 'unauthorized'));",
+          "}",
+          "// --- end common ---"
+        ]
+      }
     }
   ]
 }

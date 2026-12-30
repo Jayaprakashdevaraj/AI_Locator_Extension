@@ -16,7 +16,12 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['eslint.config.js', 'scripts/*.mjs'],
+          allowDefaultProject: [
+            'eslint.config.js',
+            'scripts/*.mjs',
+            'scripts/postman/*.mjs',
+            'scripts/postman/*.mts',
+          ],
         },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -35,12 +40,17 @@ export default tseslint.config(
     },
   },
   {
-    files: ['eslint.config.js', 'scripts/*.mjs'],
+    files: ['eslint.config.js', 'scripts/*.mjs', 'scripts/postman/*.{mjs,mts}'],
     ...tseslint.configs.disableTypeChecked,
   },
   {
-    files: ['scripts/*.mjs'],
+    files: ['scripts/*.mjs', 'scripts/postman/*.{mjs,mts}'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // Developer tools that print progress to the terminal.
+    files: ['scripts/postman/*.{mjs,mts}'],
+    rules: { 'no-console': 'off', '@typescript-eslint/no-explicit-any': 'off' },
   },
   {
     files: ['apps/companion/**/*.ts', 'packages/shared/**/*.ts'],

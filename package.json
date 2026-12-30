@@ -1,6 +1,6 @@
 {
   "name": "ai-locator",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "private": true,
   "description": "AI-powered locator identification and automation code generator (browser extension + local companion API).",
   "type": "module",
@@ -24,7 +24,11 @@
     "companion:dev": "npm run build:shared && npm run dev -w @ai-locator/companion",
     "companion:start": "npm run build:shared && npm run build -w @ai-locator/companion && npm run start -w @ai-locator/companion",
     "companion:token": "npm run token -w @ai-locator/companion",
-    "fixtures:serve": "node scripts/serve-fixtures.mjs"
+    "fixtures:serve": "node scripts/serve-fixtures.mjs",
+    "companion:key": "npm run key -w @ai-locator/companion --",
+    "test:java": "npm run build:shared && npm run test:java -w @ai-locator/companion",
+    "companion:postman": "npm run postman -w @ai-locator/companion",
+    "postman:build": "node scripts/postman/build.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
