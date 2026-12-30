@@ -4,6 +4,8 @@ export * from './limits.js';
 export * from './redaction/redact.js';
 export * from './schemas/common.js';
 export * from './schemas/settings.js';
+export * from './schemas/llm.js';
+export * from './schemas/codegen.js';
 export * from './schemas/system.js';
 export * from './schemas/dom.js';
 export * from './schemas/messages.js';

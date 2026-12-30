@@ -22,7 +22,12 @@ const jsonHeaders = { ...authHeaders, 'content-type': 'application/json' };
 const validSettings = {
   ...DEFAULT_SETTINGS,
   defaults: { language: 'java', framework: 'selenium', bdd: true },
-  llm: { primaryProvider: 'claude', secondaryProvider: 'openai', costPreference: 'quality' },
+  llm: {
+    ...DEFAULT_SETTINGS.llm,
+    primaryProvider: 'claude',
+    secondaryProvider: 'openai',
+    costPreference: 'quality',
+  },
 };
 
 describe('GET /api/v1/health', () => {

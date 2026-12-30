@@ -24,7 +24,7 @@ describe('SettingsSchema', () => {
   it('rejects identical primary and secondary providers', () => {
     const result = SettingsSchema.safeParse({
       ...DEFAULT_SETTINGS,
-      llm: { primaryProvider: 'openai', secondaryProvider: 'openai', costPreference: 'balanced' },
+      llm: { ...DEFAULT_SETTINGS.llm, primaryProvider: 'openai', secondaryProvider: 'openai' },
     });
     expect(result.success).toBe(false);
   });
@@ -32,7 +32,7 @@ describe('SettingsSchema', () => {
   it('rejects a secondary provider without a primary provider', () => {
     const result = SettingsSchema.safeParse({
       ...DEFAULT_SETTINGS,
-      llm: { primaryProvider: null, secondaryProvider: 'groq', costPreference: 'balanced' },
+      llm: { ...DEFAULT_SETTINGS.llm, primaryProvider: null, secondaryProvider: 'groq' },
     });
     expect(result.success).toBe(false);
   });

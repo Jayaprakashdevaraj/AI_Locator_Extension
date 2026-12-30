@@ -20,7 +20,16 @@ export function registerSystemRoutes(app: FastifyInstance): void {
     version: COMPANION_VERSION,
     contractVersion: CONTRACT_VERSION,
     uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
-    capabilities: ['settings', 'dom-normalize', 'inspections', 'locators', 'library'],
+    capabilities: [
+      'settings',
+      'dom-normalize',
+      'inspections',
+      'locators',
+      'library',
+      'llm-gateway',
+      'instructions',
+      'codegen-java-cucumber',
+    ],
   });
 
   app.get(`${API_PREFIX}/system/info`, info);

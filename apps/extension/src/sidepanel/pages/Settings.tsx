@@ -1,15 +1,17 @@
 import { CompanionPairing } from '../components/CompanionPairing';
 import { DefaultsForm } from '../components/DefaultsForm';
+import { LlmSettingsForm } from '../components/LlmSettingsForm';
+import { ProviderKeys } from '../components/ProviderKeys';
+import { UsagePanel } from '../components/UsagePanel';
 
 export function Settings(): React.JSX.Element {
   return (
     <div className="page">
       <CompanionPairing />
+      <ProviderKeys />
+      <LlmSettingsForm />
+      <UsagePanel />
       <DefaultsForm />
-      <section className="card">
-        <h2>LLM provider</h2>
-        <p className="muted small">Provider, model and API-key setup arrive in Phase 3.</p>
-      </section>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { CodegenPanel } from '../components/CodegenPanel';
 import { InspectionToolbar } from '../components/InspectionToolbar';
+import { InstructionPanel } from '../components/InstructionPanel';
 import { LocatorTester } from '../components/LocatorTester';
 import { ManualHtmlPanel } from '../components/ManualHtmlPanel';
 import { SelectedElements } from '../components/SelectedElements';
@@ -34,6 +36,11 @@ export function CodeGenerator(): React.JSX.Element {
       <InspectionToolbar api={api} />
       <SelectedElements api={api} />
       <LocatorTester api={api} />
+      <CodegenPanel api={api} />
+      <details className="card">
+        <summary>Step plan only (no code)</summary>
+        <InstructionPanel api={api} />
+      </details>
       <ManualHtmlPanel
         onAdd={(elements) => {
           api.addElements(elements);

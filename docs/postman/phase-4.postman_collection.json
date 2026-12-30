@@ -1,0 +1,1590 @@
+{
+  "info": {
+    "name": "AI Locator Companion - Phase 4 (Selenium Java POM + Cucumber)",
+    "description": "SETUP (once): run `npm run companion:postman`, import the file it prints via Environments > Import, and select \"AI Locator (local)\" in the top-right environment dropdown. Start the companion with `npm run companion:start`. Start the companion with COMPANION_ENABLE_MOCK_PROVIDER=true. Run folders 0-6 in order. Folder 3 (render) needs no AI and no key. Requests built by pre-request scripts show {{dynamicBody}} in the body tab.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:47615/api/v1"
+    },
+    {
+      "key": "inspectionId",
+      "value": ""
+    },
+    {
+      "key": "e1",
+      "value": ""
+    },
+    {
+      "key": "e2",
+      "value": ""
+    },
+    {
+      "key": "e3",
+      "value": ""
+    },
+    {
+      "key": "e4",
+      "value": ""
+    },
+    {
+      "key": "consent",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// --- common (scripts/postman/build.mjs) ---",
+          "const auth = pm.request.auth;",
+          "const sent = auth && auth.type === 'bearer' ? String(auth.parameters().get('token') || '') : null;",
+          "const usesToken = sent !== null && (sent.includes('{{token}}') || sent.trim() === pm.variables.get('token'));",
+          "const problem = pm.variables.get('tokenProblem');",
+          "if (usesToken && (problem || pm.response.code === 401)) {",
+          "  const why = problem === 'missing' ? 'no token was found' : problem === 'malformed' ? 'the token is not the 43-character value' : 'the companion rejected the token (HTTP 401)';",
+          "  pm.test('TOKEN: ' + why + '. Fix: run `npm run companion:postman`, import the file it prints as an environment, and select \"AI Locator (local)\" (top right).', () => pm.expect.fail(problem || 'unauthorized'));",
+          "}",
+          "// --- end common ---"
+        ]
+      }
+    },
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// --- common (scripts/postman/build.mjs) ---",
+          "// Token: from the \"AI Locator (local)\" environment (npm run companion:postman) or a Global.",
+          "const rawToken = pm.variables.get('token');",
+          "const cleanToken = (rawToken || '').trim();",
+          "// Copy-pasted tokens often carry an invisible line break, which makes a request unsendable.",
+          "pm.variables.set('token', cleanToken);",
+          "pm.variables.set('tokenProblem', /^[A-Za-z0-9_-]{43}$/.test(cleanToken) ? '' : cleanToken === '' || cleanToken === 'PASTE_TOKEN_HERE' ? 'missing' : 'malformed');",
+          "pm.variables.set('nowIso', new Date().toISOString());",
+          "// --- end common ---",
+          "pm.variables.set('nowIso', new Date().toISOString());"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Pairing",
+      "item": [
+        {
+          "name": "0.1 Handshake (contract >= 1.4.0, codegen capability)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  const [maj, min] = pm.response.json().contractVersion.split('.').map(Number);",
+                  "  pm.test('contract 1.4.0 or newer (restart the companion if this fails)', () => pm.expect(maj === 1 && min >= 4).to.eql(true));",
+                  "  pm.test('codegen capability', () => pm.expect(pm.response.json().capabilities).to.include('codegen-java-cucumber'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/system/handshake",
+              "host": ["{{baseUrl}}"],
+              "path": ["system", "handshake"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Inspection with 4 login elements",
+      "item": [
+        {
+          "name": "1.1 Create inspection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "  pm.collectionVariables.set('inspectionId', pm.response.json().inspectionId);",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inspections",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Phase 4 login\"\n}"
+            }
+          }
+        },
+        {
+          "name": "1.2 Add username, password, login button, error message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  const a = pm.response.json().added;",
+                  "  pm.test('4 added', () => pm.expect(a.length).to.eql(4));",
+                  "  a.forEach((x, i) => pm.collectionVariables.set('e' + (i + 1), x.elementId));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}/elements",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}", "elements"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"elements\": [\n    {\n      \"captureId\": \"{{$guid}}\",\n      \"source\": \"live-page\",\n      \"tagName\": \"input\",\n      \"nthOfType\": 1,\n      \"attributes\": {\n        \"id\": \"username\",\n        \"name\": \"username\"\n      },\n      \"parentPath\": [],\n      \"siblingSummary\": [],\n      \"framePath\": [],\n      \"shadowPath\": [],\n      \"hostsOpenShadowRoot\": false,\n      \"warnings\": [],\n      \"redactions\": [],\n      \"capturedAt\": \"{{nowIso}}\",\n      \"inputType\": \"text\",\n      \"role\": \"textbox\",\n      \"accessibleName\": \"Username\"\n    },\n    {\n      \"captureId\": \"{{$guid}}\",\n      \"source\": \"live-page\",\n      \"tagName\": \"input\",\n      \"nthOfType\": 1,\n      \"attributes\": {\n        \"id\": \"password\",\n        \"type\": \"password\"\n      },\n      \"parentPath\": [],\n      \"siblingSummary\": [],\n      \"framePath\": [],\n      \"shadowPath\": [],\n      \"hostsOpenShadowRoot\": false,\n      \"warnings\": [],\n      \"redactions\": [],\n      \"capturedAt\": \"{{nowIso}}\",\n      \"inputType\": \"password\",\n      \"role\": \"textbox\",\n      \"accessibleName\": \"Password\"\n    },\n    {\n      \"captureId\": \"{{$guid}}\",\n      \"source\": \"live-page\",\n      \"tagName\": \"button\",\n      \"nthOfType\": 1,\n      \"attributes\": {\n        \"data-testid\": \"login-submit\",\n        \"type\": \"submit\"\n      },\n      \"parentPath\": [],\n      \"siblingSummary\": [],\n      \"framePath\": [],\n      \"shadowPath\": [],\n      \"hostsOpenShadowRoot\": false,\n      \"warnings\": [],\n      \"redactions\": [],\n      \"capturedAt\": \"{{nowIso}}\",\n      \"role\": \"button\",\n      \"accessibleName\": \"Log in\",\n      \"visibleText\": \"Log in\"\n    },\n    {\n      \"captureId\": \"{{$guid}}\",\n      \"source\": \"live-page\",\n      \"tagName\": \"div\",\n      \"nthOfType\": 1,\n      \"attributes\": {\n        \"class\": \"error\"\n      },\n      \"parentPath\": [],\n      \"siblingSummary\": [],\n      \"framePath\": [],\n      \"shadowPath\": [],\n      \"hostsOpenShadowRoot\": false,\n      \"warnings\": [],\n      \"redactions\": [],\n      \"capturedAt\": \"{{nowIso}}\",\n      \"role\": \"alert\",\n      \"visibleText\": \"Invalid credentials\"\n    }\n  ]\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Existing code (parsed locally)",
+      "item": [
+        {
+          "name": "2.1 Parse pasted step definitions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  const b = pm.response.json();",
+                  "  pm.test('2 steps (commented-out one ignored)', () => pm.expect(b.steps.map(s => s.pattern)).to.eql(['the user is on the login page', '^the page title is \"([^\"]*)\"$']));",
+                  "  pm.test('regex step flagged', () => pm.expect(b.steps[1].kind).to.eql('regex'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/existing/parse",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "existing", "parse"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"existing\": {\n    \"files\": [\n      {\n        \"name\": \"CommonSteps.java\",\n        \"content\": \"package com.example.steps;\\n\\nimport io.cucumber.java.en.Given;\\n\\npublic class CommonSteps {\\n    @Given(\\\"the user is on the login page\\\")\\n    public void onLoginPage() {\\n    }\\n\\n    /* @When(\\\"commented out\\\")\\n    public void ignored() {} */\\n\\n    @Then(\\\"^the page title is \\\\\\\"([^\\\\\\\"]*)\\\\\\\"$\\\")\\n    public void titleIs(String title) {\\n    }\\n}\"\n      }\n    ]\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2.2 Too much pasted code -> 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('dynamicBody', JSON.stringify({ existing: { files: [0,1,2,3].map((i) => ({ name: 'F' + i + '.java', content: 'x'.repeat(90000) })) } }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/existing/parse",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "existing", "parse"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Render a plan (deterministic, no AI, no cost)",
+      "item": [
+        {
+          "name": "3.1 Default conventions: feature + page + steps",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"plan\":{\"featureName\":\"User login\",\"featureDescription\":\"As a registered user I want to log in\",\"featureTags\":[\"@login\"],\"background\":[{\"keyword\":\"Given\",\"text\":\"the user is on the login page\",\"dataTable\":null}],\"scenarios\":[{\"name\":\"Login attempts\",\"tags\":[\"@smoke\"],\"kind\":\"outline\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user enters username \\\"<username>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user enters password \\\"<password>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user clicks log in\",\"dataTable\":null},{\"keyword\":\"Then\",\"text\":\"the error message is \\\"<message>\\\"\",\"dataTable\":null}],\"examples\":{\"headers\":[\"username\",\"password\",\"message\"],\"rows\":[[\"alice\",\"TODO\",\"Invalid credentials\"],[\"bob|x\",\"TODO\",\"Say \\\"hi\\\" \\\\ there\"]]}},{\"name\":\"Fill the form from a table\",\"tags\":[],\"kind\":\"scenario\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user fills the login form\",\"dataTable\":[[\"username\",\"password\"],[\"carol\",\"TODO\"]]},{\"keyword\":\"Then\",\"text\":\"the error message is shown\",\"dataTable\":null}],\"examples\":null}],\"pageClassName\":\"LoginPage\",\"pageMethods\":[{\"name\":\"open\",\"action\":\"navigate\",\"elementRef\":null,\"parameterName\":\"url\",\"description\":\"Open the login page\"},{\"name\":\"enterUsername\",\"action\":\"type\",\"elementRef\":\"E1\",\"parameterName\":\"username\",\"description\":\"Type the username\"},{\"name\":\"enterPassword\",\"action\":\"type\",\"elementRef\":\"E2\",\"parameterName\":\"password\",\"description\":\"Type the password\"},{\"name\":\"clickLogIn\",\"action\":\"click\",\"elementRef\":\"E3\",\"parameterName\":null,\"description\":\"Submit the form\"},{\"name\":\"getErrorMessage\",\"action\":\"get-text\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Read the error\"},{\"name\":\"isErrorDisplayed\",\"action\":\"is-displayed\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Error visible?\"}],\"stepDefinitions\":[{\"keyword\":\"Given\",\"pattern\":\"the user is on the login page\",\"methodName\":\"theUserIsOnTheLoginPage\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters username {string}\",\"methodName\":\"theUserEntersUsername\",\"pageMethod\":\"enterUsername\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters password {string}\",\"methodName\":\"theUserEntersPassword\",\"pageMethod\":\"enterPassword\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user clicks log in\",\"methodName\":\"theUserClicksLogIn\",\"pageMethod\":\"clickLogIn\",\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is {string}\",\"methodName\":\"theErrorMessageIs\",\"pageMethod\":\"getErrorMessage\",\"argIndex\":null,\"assertion\":{\"kind\":\"equals\",\"expectedArgIndex\":0},\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is shown\",\"methodName\":\"theErrorMessageIsShown\",\"pageMethod\":\"isErrorDisplayed\",\"argIndex\":null,\"assertion\":{\"kind\":\"is-true\",\"expectedArgIndex\":null},\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user fills the login form\",\"methodName\":\"theUserFillsTheLoginForm\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":{\"mappings\":[{\"column\":\"username\",\"pageMethod\":\"enterUsername\"},{\"column\":\"password\",\"pageMethod\":\"enterPassword\"}]}}],\"assumptions\":[\"Passwords are not provided; Examples use TODO.\"],\"clarifications\":[\"What is the login page URL?\"]}};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  const b = pm.response.json();",
+                  "  pm.test('3 files', () => pm.expect(b.files.map(f => f.path)).to.eql(['src/test/resources/features/user-login.feature', 'src/test/java/com/example/pages/LoginPage.java', 'src/test/java/com/example/steps/LoginSteps.java']));",
+                  "  const f = pm.response.json().files.find((x) => x.kind === 'page-object'); const c = f ? f.content : '';",
+                  "  pm.test('By locators + explicit waits', () => { pm.expect(c).to.include('private final By usernameInput = By.id(\"username\");'); pm.expect(c).to.include('ExpectedConditions.visibilityOfElementLocated'); });",
+                  "  const s = b.files.find(x => x.kind === 'step-definitions').content;",
+                  "  pm.test('PicoContainer holder', () => pm.expect(s).to.include('public LoginSteps(DriverContext driverContext)'));",
+                  "  pm.test('assertion wired to page method', () => pm.expect(s).to.include('assertEquals(expected, loginPage().getErrorMessage());'));",
+                  "  const feat = b.files[0].content;",
+                  "  pm.test('Scenario Outline + Examples + DataTable', () => { pm.expect(feat).to.include('Scenario Outline: Login attempts'); pm.expect(feat).to.include('Examples:'); pm.expect(feat).to.include('| carol    | TODO     |'); });",
+                  "  pm.test('pipes escaped in Examples', () => pm.expect(feat).to.include('bob\\\\|x'));",
+                  "  pm.test('every step traced', () => pm.expect(b.traceability.length).to.eql(7));",
+                  "  pm.test('assumptions + questions kept', () => { pm.expect(b.assumptions.length).to.eql(1); pm.expect(b.clarifications).to.include('What is the login page URL?'); });",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/render",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "render"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "3.2 PageFactory + static DriverManager",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"plan\":{\"featureName\":\"User login\",\"featureDescription\":\"As a registered user I want to log in\",\"featureTags\":[\"@login\"],\"background\":[{\"keyword\":\"Given\",\"text\":\"the user is on the login page\",\"dataTable\":null}],\"scenarios\":[{\"name\":\"Login attempts\",\"tags\":[\"@smoke\"],\"kind\":\"outline\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user enters username \\\"<username>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user enters password \\\"<password>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user clicks log in\",\"dataTable\":null},{\"keyword\":\"Then\",\"text\":\"the error message is \\\"<message>\\\"\",\"dataTable\":null}],\"examples\":{\"headers\":[\"username\",\"password\",\"message\"],\"rows\":[[\"alice\",\"TODO\",\"Invalid credentials\"],[\"bob|x\",\"TODO\",\"Say \\\"hi\\\" \\\\ there\"]]}},{\"name\":\"Fill the form from a table\",\"tags\":[],\"kind\":\"scenario\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user fills the login form\",\"dataTable\":[[\"username\",\"password\"],[\"carol\",\"TODO\"]]},{\"keyword\":\"Then\",\"text\":\"the error message is shown\",\"dataTable\":null}],\"examples\":null}],\"pageClassName\":\"LoginPage\",\"pageMethods\":[{\"name\":\"open\",\"action\":\"navigate\",\"elementRef\":null,\"parameterName\":\"url\",\"description\":\"Open the login page\"},{\"name\":\"enterUsername\",\"action\":\"type\",\"elementRef\":\"E1\",\"parameterName\":\"username\",\"description\":\"Type the username\"},{\"name\":\"enterPassword\",\"action\":\"type\",\"elementRef\":\"E2\",\"parameterName\":\"password\",\"description\":\"Type the password\"},{\"name\":\"clickLogIn\",\"action\":\"click\",\"elementRef\":\"E3\",\"parameterName\":null,\"description\":\"Submit the form\"},{\"name\":\"getErrorMessage\",\"action\":\"get-text\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Read the error\"},{\"name\":\"isErrorDisplayed\",\"action\":\"is-displayed\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Error visible?\"}],\"stepDefinitions\":[{\"keyword\":\"Given\",\"pattern\":\"the user is on the login page\",\"methodName\":\"theUserIsOnTheLoginPage\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters username {string}\",\"methodName\":\"theUserEntersUsername\",\"pageMethod\":\"enterUsername\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters password {string}\",\"methodName\":\"theUserEntersPassword\",\"pageMethod\":\"enterPassword\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user clicks log in\",\"methodName\":\"theUserClicksLogIn\",\"pageMethod\":\"clickLogIn\",\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is {string}\",\"methodName\":\"theErrorMessageIs\",\"pageMethod\":\"getErrorMessage\",\"argIndex\":null,\"assertion\":{\"kind\":\"equals\",\"expectedArgIndex\":0},\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is shown\",\"methodName\":\"theErrorMessageIsShown\",\"pageMethod\":\"isErrorDisplayed\",\"argIndex\":null,\"assertion\":{\"kind\":\"is-true\",\"expectedArgIndex\":null},\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user fills the login form\",\"methodName\":\"theUserFillsTheLoginForm\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":{\"mappings\":[{\"column\":\"username\",\"pageMethod\":\"enterUsername\"},{\"column\":\"password\",\"pageMethod\":\"enterPassword\"}]}}],\"assumptions\":[\"Passwords are not provided; Examples use TODO.\"],\"clarifications\":[\"What is the login page URL?\"]}};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.conventions = { locatorStyle: 'page-factory', driver: { mode: 'static-accessor', accessorClass: 'com.example.support.DriverManager', getter: 'getDriver' } };",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  const f = pm.response.json().files.find((x) => x.kind === 'page-object'); const c = f ? f.content : '';",
+                  "  pm.test('@FindBy fields', () => pm.expect(c).to.include('@FindBy(id = \"username\")'));",
+                  "  const s = pm.response.json().files.find(x => x.kind === 'step-definitions').content;",
+                  "  pm.test('static accessor', () => pm.expect(s).to.include('new LoginPage(DriverManager.getDriver())'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/render",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "render"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "3.3 Reuse an existing step (no duplicate generated)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"plan\":{\"featureName\":\"User login\",\"featureDescription\":\"As a registered user I want to log in\",\"featureTags\":[\"@login\"],\"background\":[{\"keyword\":\"Given\",\"text\":\"the user is on the login page\",\"dataTable\":null}],\"scenarios\":[{\"name\":\"Login attempts\",\"tags\":[\"@smoke\"],\"kind\":\"outline\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user enters username \\\"<username>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user enters password \\\"<password>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user clicks log in\",\"dataTable\":null},{\"keyword\":\"Then\",\"text\":\"the error message is \\\"<message>\\\"\",\"dataTable\":null}],\"examples\":{\"headers\":[\"username\",\"password\",\"message\"],\"rows\":[[\"alice\",\"TODO\",\"Invalid credentials\"],[\"bob|x\",\"TODO\",\"Say \\\"hi\\\" \\\\ there\"]]}},{\"name\":\"Fill the form from a table\",\"tags\":[],\"kind\":\"scenario\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user fills the login form\",\"dataTable\":[[\"username\",\"password\"],[\"carol\",\"TODO\"]]},{\"keyword\":\"Then\",\"text\":\"the error message is shown\",\"dataTable\":null}],\"examples\":null}],\"pageClassName\":\"LoginPage\",\"pageMethods\":[{\"name\":\"open\",\"action\":\"navigate\",\"elementRef\":null,\"parameterName\":\"url\",\"description\":\"Open the login page\"},{\"name\":\"enterUsername\",\"action\":\"type\",\"elementRef\":\"E1\",\"parameterName\":\"username\",\"description\":\"Type the username\"},{\"name\":\"enterPassword\",\"action\":\"type\",\"elementRef\":\"E2\",\"parameterName\":\"password\",\"description\":\"Type the password\"},{\"name\":\"clickLogIn\",\"action\":\"click\",\"elementRef\":\"E3\",\"parameterName\":null,\"description\":\"Submit the form\"},{\"name\":\"getErrorMessage\",\"action\":\"get-text\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Read the error\"},{\"name\":\"isErrorDisplayed\",\"action\":\"is-displayed\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Error visible?\"}],\"stepDefinitions\":[{\"keyword\":\"Given\",\"pattern\":\"the user is on the login page\",\"methodName\":\"theUserIsOnTheLoginPage\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters username {string}\",\"methodName\":\"theUserEntersUsername\",\"pageMethod\":\"enterUsername\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters password {string}\",\"methodName\":\"theUserEntersPassword\",\"pageMethod\":\"enterPassword\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user clicks log in\",\"methodName\":\"theUserClicksLogIn\",\"pageMethod\":\"clickLogIn\",\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is {string}\",\"methodName\":\"theErrorMessageIs\",\"pageMethod\":\"getErrorMessage\",\"argIndex\":null,\"assertion\":{\"kind\":\"equals\",\"expectedArgIndex\":0},\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is shown\",\"methodName\":\"theErrorMessageIsShown\",\"pageMethod\":\"isErrorDisplayed\",\"argIndex\":null,\"assertion\":{\"kind\":\"is-true\",\"expectedArgIndex\":null},\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user fills the login form\",\"methodName\":\"theUserFillsTheLoginForm\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":{\"mappings\":[{\"column\":\"username\",\"pageMethod\":\"enterUsername\"},{\"column\":\"password\",\"pageMethod\":\"enterPassword\"}]}}],\"assumptions\":[\"Passwords are not provided; Examples use TODO.\"],\"clarifications\":[\"What is the login page URL?\"]}};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.existing = { files: [{ name: 'CommonSteps.java', content: \"package com.example.steps;\\n\\nimport io.cucumber.java.en.Given;\\n\\npublic class CommonSteps {\\n    @Given(\\\"the user is on the login page\\\")\\n    public void onLoginPage() {\\n    }\\n\\n    /* @When(\\\"commented out\\\")\\n    public void ignored() {} */\\n\\n    @Then(\\\"^the page title is \\\\\\\"([^\\\\\\\"]*)\\\\\\\"$\\\")\\n    public void titleIs(String title) {\\n    }\\n}\" }] };",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  const b = pm.response.json();",
+                  "  const s = b.files.find(x => x.kind === 'step-definitions').content;",
+                  "  pm.test('existing step not regenerated', () => pm.expect(s).to.not.include('the user is on the login page'));",
+                  "  pm.test('reuse reported', () => pm.expect(b.reuse.some(r => r.kind === 'step-definition')).to.eql(true));",
+                  "  pm.test('background traced to existing method', () => pm.expect(b.traceability[0].stepDefinition).to.include({ source: 'existing', methodName: 'onLoginPage' }));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/render",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "render"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "3.4 Existing LoginPage -> additions only",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"plan\":{\"featureName\":\"User login\",\"featureDescription\":\"As a registered user I want to log in\",\"featureTags\":[\"@login\"],\"background\":[{\"keyword\":\"Given\",\"text\":\"the user is on the login page\",\"dataTable\":null}],\"scenarios\":[{\"name\":\"Login attempts\",\"tags\":[\"@smoke\"],\"kind\":\"outline\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user enters username \\\"<username>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user enters password \\\"<password>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user clicks log in\",\"dataTable\":null},{\"keyword\":\"Then\",\"text\":\"the error message is \\\"<message>\\\"\",\"dataTable\":null}],\"examples\":{\"headers\":[\"username\",\"password\",\"message\"],\"rows\":[[\"alice\",\"TODO\",\"Invalid credentials\"],[\"bob|x\",\"TODO\",\"Say \\\"hi\\\" \\\\ there\"]]}},{\"name\":\"Fill the form from a table\",\"tags\":[],\"kind\":\"scenario\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user fills the login form\",\"dataTable\":[[\"username\",\"password\"],[\"carol\",\"TODO\"]]},{\"keyword\":\"Then\",\"text\":\"the error message is shown\",\"dataTable\":null}],\"examples\":null}],\"pageClassName\":\"LoginPage\",\"pageMethods\":[{\"name\":\"open\",\"action\":\"navigate\",\"elementRef\":null,\"parameterName\":\"url\",\"description\":\"Open the login page\"},{\"name\":\"enterUsername\",\"action\":\"type\",\"elementRef\":\"E1\",\"parameterName\":\"username\",\"description\":\"Type the username\"},{\"name\":\"enterPassword\",\"action\":\"type\",\"elementRef\":\"E2\",\"parameterName\":\"password\",\"description\":\"Type the password\"},{\"name\":\"clickLogIn\",\"action\":\"click\",\"elementRef\":\"E3\",\"parameterName\":null,\"description\":\"Submit the form\"},{\"name\":\"getErrorMessage\",\"action\":\"get-text\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Read the error\"},{\"name\":\"isErrorDisplayed\",\"action\":\"is-displayed\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Error visible?\"}],\"stepDefinitions\":[{\"keyword\":\"Given\",\"pattern\":\"the user is on the login page\",\"methodName\":\"theUserIsOnTheLoginPage\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters username {string}\",\"methodName\":\"theUserEntersUsername\",\"pageMethod\":\"enterUsername\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters password {string}\",\"methodName\":\"theUserEntersPassword\",\"pageMethod\":\"enterPassword\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user clicks log in\",\"methodName\":\"theUserClicksLogIn\",\"pageMethod\":\"clickLogIn\",\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is {string}\",\"methodName\":\"theErrorMessageIs\",\"pageMethod\":\"getErrorMessage\",\"argIndex\":null,\"assertion\":{\"kind\":\"equals\",\"expectedArgIndex\":0},\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is shown\",\"methodName\":\"theErrorMessageIsShown\",\"pageMethod\":\"isErrorDisplayed\",\"argIndex\":null,\"assertion\":{\"kind\":\"is-true\",\"expectedArgIndex\":null},\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user fills the login form\",\"methodName\":\"theUserFillsTheLoginForm\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":{\"mappings\":[{\"column\":\"username\",\"pageMethod\":\"enterUsername\"},{\"column\":\"password\",\"pageMethod\":\"enterPassword\"}]}}],\"assumptions\":[\"Passwords are not provided; Examples use TODO.\"],\"clarifications\":[\"What is the login page URL?\"]}};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.existing = { files: [{ name: 'LoginPage.java', content: \"package com.example.pages;\\n\\npublic class LoginPage {\\n    public void enterUsername(String username) {\\n    }\\n}\\n\" }] };",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  const p = pm.response.json().files.find(x => x.kind === 'page-object');",
+                  "  pm.test('additions mode', () => pm.expect(p.mode).to.eql('additions'));",
+                  "  pm.test('existing method not repeated', () => pm.expect(p.content).to.not.include('public void enterUsername'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/render",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "render"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "3.5 Base page helpers reused",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"plan\":{\"featureName\":\"User login\",\"featureDescription\":\"As a registered user I want to log in\",\"featureTags\":[\"@login\"],\"background\":[{\"keyword\":\"Given\",\"text\":\"the user is on the login page\",\"dataTable\":null}],\"scenarios\":[{\"name\":\"Login attempts\",\"tags\":[\"@smoke\"],\"kind\":\"outline\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user enters username \\\"<username>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user enters password \\\"<password>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user clicks log in\",\"dataTable\":null},{\"keyword\":\"Then\",\"text\":\"the error message is \\\"<message>\\\"\",\"dataTable\":null}],\"examples\":{\"headers\":[\"username\",\"password\",\"message\"],\"rows\":[[\"alice\",\"TODO\",\"Invalid credentials\"],[\"bob|x\",\"TODO\",\"Say \\\"hi\\\" \\\\ there\"]]}},{\"name\":\"Fill the form from a table\",\"tags\":[],\"kind\":\"scenario\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user fills the login form\",\"dataTable\":[[\"username\",\"password\"],[\"carol\",\"TODO\"]]},{\"keyword\":\"Then\",\"text\":\"the error message is shown\",\"dataTable\":null}],\"examples\":null}],\"pageClassName\":\"LoginPage\",\"pageMethods\":[{\"name\":\"open\",\"action\":\"navigate\",\"elementRef\":null,\"parameterName\":\"url\",\"description\":\"Open the login page\"},{\"name\":\"enterUsername\",\"action\":\"type\",\"elementRef\":\"E1\",\"parameterName\":\"username\",\"description\":\"Type the username\"},{\"name\":\"enterPassword\",\"action\":\"type\",\"elementRef\":\"E2\",\"parameterName\":\"password\",\"description\":\"Type the password\"},{\"name\":\"clickLogIn\",\"action\":\"click\",\"elementRef\":\"E3\",\"parameterName\":null,\"description\":\"Submit the form\"},{\"name\":\"getErrorMessage\",\"action\":\"get-text\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Read the error\"},{\"name\":\"isErrorDisplayed\",\"action\":\"is-displayed\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Error visible?\"}],\"stepDefinitions\":[{\"keyword\":\"Given\",\"pattern\":\"the user is on the login page\",\"methodName\":\"theUserIsOnTheLoginPage\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters username {string}\",\"methodName\":\"theUserEntersUsername\",\"pageMethod\":\"enterUsername\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters password {string}\",\"methodName\":\"theUserEntersPassword\",\"pageMethod\":\"enterPassword\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user clicks log in\",\"methodName\":\"theUserClicksLogIn\",\"pageMethod\":\"clickLogIn\",\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is {string}\",\"methodName\":\"theErrorMessageIs\",\"pageMethod\":\"getErrorMessage\",\"argIndex\":null,\"assertion\":{\"kind\":\"equals\",\"expectedArgIndex\":0},\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is shown\",\"methodName\":\"theErrorMessageIsShown\",\"pageMethod\":\"isErrorDisplayed\",\"argIndex\":null,\"assertion\":{\"kind\":\"is-true\",\"expectedArgIndex\":null},\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user fills the login form\",\"methodName\":\"theUserFillsTheLoginForm\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":{\"mappings\":[{\"column\":\"username\",\"pageMethod\":\"enterUsername\"},{\"column\":\"password\",\"pageMethod\":\"enterPassword\"}]}}],\"assumptions\":[\"Passwords are not provided; Examples use TODO.\"],\"clarifications\":[\"What is the login page URL?\"]}};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.existing = { files: [{ name: 'BasePage.java', content: \"package com.example.support;\\n\\npublic abstract class BasePage {\\n    protected void click(By locator) {\\n    }\\n\\n    protected void type(By locator, String text) {\\n    }\\n}\\n\" }] };",
+                  "b.conventions = { basePage: { className: 'com.example.support.BasePage', driverField: 'driver', waitField: 'wait' } };",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  const f = pm.response.json().files.find((x) => x.kind === 'page-object'); const c = f ? f.content : '';",
+                  "  pm.test('extends BasePage and calls its helpers', () => { pm.expect(c).to.include('extends BasePage'); pm.expect(c).to.include('click(logInButton);'); pm.expect(c).to.include('type(usernameInput, username);'); });",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/render",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "render"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "3.6 Only the feature file",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"plan\":{\"featureName\":\"User login\",\"featureDescription\":\"As a registered user I want to log in\",\"featureTags\":[\"@login\"],\"background\":[{\"keyword\":\"Given\",\"text\":\"the user is on the login page\",\"dataTable\":null}],\"scenarios\":[{\"name\":\"Login attempts\",\"tags\":[\"@smoke\"],\"kind\":\"outline\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user enters username \\\"<username>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user enters password \\\"<password>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user clicks log in\",\"dataTable\":null},{\"keyword\":\"Then\",\"text\":\"the error message is \\\"<message>\\\"\",\"dataTable\":null}],\"examples\":{\"headers\":[\"username\",\"password\",\"message\"],\"rows\":[[\"alice\",\"TODO\",\"Invalid credentials\"],[\"bob|x\",\"TODO\",\"Say \\\"hi\\\" \\\\ there\"]]}},{\"name\":\"Fill the form from a table\",\"tags\":[],\"kind\":\"scenario\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user fills the login form\",\"dataTable\":[[\"username\",\"password\"],[\"carol\",\"TODO\"]]},{\"keyword\":\"Then\",\"text\":\"the error message is shown\",\"dataTable\":null}],\"examples\":null}],\"pageClassName\":\"LoginPage\",\"pageMethods\":[{\"name\":\"open\",\"action\":\"navigate\",\"elementRef\":null,\"parameterName\":\"url\",\"description\":\"Open the login page\"},{\"name\":\"enterUsername\",\"action\":\"type\",\"elementRef\":\"E1\",\"parameterName\":\"username\",\"description\":\"Type the username\"},{\"name\":\"enterPassword\",\"action\":\"type\",\"elementRef\":\"E2\",\"parameterName\":\"password\",\"description\":\"Type the password\"},{\"name\":\"clickLogIn\",\"action\":\"click\",\"elementRef\":\"E3\",\"parameterName\":null,\"description\":\"Submit the form\"},{\"name\":\"getErrorMessage\",\"action\":\"get-text\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Read the error\"},{\"name\":\"isErrorDisplayed\",\"action\":\"is-displayed\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Error visible?\"}],\"stepDefinitions\":[{\"keyword\":\"Given\",\"pattern\":\"the user is on the login page\",\"methodName\":\"theUserIsOnTheLoginPage\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters username {string}\",\"methodName\":\"theUserEntersUsername\",\"pageMethod\":\"enterUsername\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters password {string}\",\"methodName\":\"theUserEntersPassword\",\"pageMethod\":\"enterPassword\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user clicks log in\",\"methodName\":\"theUserClicksLogIn\",\"pageMethod\":\"clickLogIn\",\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is {string}\",\"methodName\":\"theErrorMessageIs\",\"pageMethod\":\"getErrorMessage\",\"argIndex\":null,\"assertion\":{\"kind\":\"equals\",\"expectedArgIndex\":0},\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is shown\",\"methodName\":\"theErrorMessageIsShown\",\"pageMethod\":\"isErrorDisplayed\",\"argIndex\":null,\"assertion\":{\"kind\":\"is-true\",\"expectedArgIndex\":null},\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user fills the login form\",\"methodName\":\"theUserFillsTheLoginForm\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":{\"mappings\":[{\"column\":\"username\",\"pageMethod\":\"enterUsername\"},{\"column\":\"password\",\"pageMethod\":\"enterPassword\"}]}}],\"assumptions\":[\"Passwords are not provided; Examples use TODO.\"],\"clarifications\":[\"What is the login page URL?\"]}};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.outputs = ['feature'];",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('1 file', () => pm.expect(pm.response.json().files.length).to.eql(1));",
+                  "  pm.test('warns about page methods not generated', () => pm.expect(pm.response.json().warnings.join(' ')).to.include('Page class output was not selected'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/render",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "render"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "3.7 Hostile locator text stays inside a Java string",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"plan\":{\"featureName\":\"User login\",\"featureDescription\":\"As a registered user I want to log in\",\"featureTags\":[\"@login\"],\"background\":[{\"keyword\":\"Given\",\"text\":\"the user is on the login page\",\"dataTable\":null}],\"scenarios\":[{\"name\":\"Login attempts\",\"tags\":[\"@smoke\"],\"kind\":\"outline\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user enters username \\\"<username>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user enters password \\\"<password>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user clicks log in\",\"dataTable\":null},{\"keyword\":\"Then\",\"text\":\"the error message is \\\"<message>\\\"\",\"dataTable\":null}],\"examples\":{\"headers\":[\"username\",\"password\",\"message\"],\"rows\":[[\"alice\",\"TODO\",\"Invalid credentials\"],[\"bob|x\",\"TODO\",\"Say \\\"hi\\\" \\\\ there\"]]}},{\"name\":\"Fill the form from a table\",\"tags\":[],\"kind\":\"scenario\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user fills the login form\",\"dataTable\":[[\"username\",\"password\"],[\"carol\",\"TODO\"]]},{\"keyword\":\"Then\",\"text\":\"the error message is shown\",\"dataTable\":null}],\"examples\":null}],\"pageClassName\":\"LoginPage\",\"pageMethods\":[{\"name\":\"open\",\"action\":\"navigate\",\"elementRef\":null,\"parameterName\":\"url\",\"description\":\"Open the login page\"},{\"name\":\"enterUsername\",\"action\":\"type\",\"elementRef\":\"E1\",\"parameterName\":\"username\",\"description\":\"Type the username\"},{\"name\":\"enterPassword\",\"action\":\"type\",\"elementRef\":\"E2\",\"parameterName\":\"password\",\"description\":\"Type the password\"},{\"name\":\"clickLogIn\",\"action\":\"click\",\"elementRef\":\"E3\",\"parameterName\":null,\"description\":\"Submit the form\"},{\"name\":\"getErrorMessage\",\"action\":\"get-text\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Read the error\"},{\"name\":\"isErrorDisplayed\",\"action\":\"is-displayed\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Error visible?\"}],\"stepDefinitions\":[{\"keyword\":\"Given\",\"pattern\":\"the user is on the login page\",\"methodName\":\"theUserIsOnTheLoginPage\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters username {string}\",\"methodName\":\"theUserEntersUsername\",\"pageMethod\":\"enterUsername\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters password {string}\",\"methodName\":\"theUserEntersPassword\",\"pageMethod\":\"enterPassword\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user clicks log in\",\"methodName\":\"theUserClicksLogIn\",\"pageMethod\":\"clickLogIn\",\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is {string}\",\"methodName\":\"theErrorMessageIs\",\"pageMethod\":\"getErrorMessage\",\"argIndex\":null,\"assertion\":{\"kind\":\"equals\",\"expectedArgIndex\":0},\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is shown\",\"methodName\":\"theErrorMessageIsShown\",\"pageMethod\":\"isErrorDisplayed\",\"argIndex\":null,\"assertion\":{\"kind\":\"is-true\",\"expectedArgIndex\":null},\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user fills the login form\",\"methodName\":\"theUserFillsTheLoginForm\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":{\"mappings\":[{\"column\":\"username\",\"pageMethod\":\"enterUsername\"},{\"column\":\"password\",\"pageMethod\":\"enterPassword\"}]}}],\"assumptions\":[\"Passwords are not provided; Examples use TODO.\"],\"clarifications\":[\"What is the login page URL?\"]}};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.elements[2].locator = { strategy: 'css', expression: '[title=\"x\\\\\"); System.exit(1); //\"]' };",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  const f = pm.response.json().files.find((x) => x.kind === 'page-object'); const c = f ? f.content : '';",
+                  "  pm.test('escaped', () => pm.expect(c).to.include('By.cssSelector(\"[title=\\\\\"x\\\\\\\\\\\\\"); System.exit(1); //\\\\\"]\")'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/render",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "render"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "3.8 Inconsistent plan -> 422 with exact paths",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"plan\":{\"featureName\":\"User login\",\"featureDescription\":\"As a registered user I want to log in\",\"featureTags\":[\"@login\"],\"background\":[{\"keyword\":\"Given\",\"text\":\"the user is on the login page\",\"dataTable\":null}],\"scenarios\":[{\"name\":\"Login attempts\",\"tags\":[\"@smoke\"],\"kind\":\"outline\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user enters username \\\"<username>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user enters password \\\"<password>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user clicks log in\",\"dataTable\":null},{\"keyword\":\"Then\",\"text\":\"the error message is \\\"<message>\\\"\",\"dataTable\":null}],\"examples\":{\"headers\":[\"username\",\"password\",\"message\"],\"rows\":[[\"alice\",\"TODO\",\"Invalid credentials\"],[\"bob|x\",\"TODO\",\"Say \\\"hi\\\" \\\\ there\"]]}},{\"name\":\"Fill the form from a table\",\"tags\":[],\"kind\":\"scenario\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user fills the login form\",\"dataTable\":[[\"username\",\"password\"],[\"carol\",\"TODO\"]]},{\"keyword\":\"Then\",\"text\":\"the error message is shown\",\"dataTable\":null}],\"examples\":null}],\"pageClassName\":\"LoginPage\",\"pageMethods\":[{\"name\":\"open\",\"action\":\"navigate\",\"elementRef\":null,\"parameterName\":\"url\",\"description\":\"Open the login page\"},{\"name\":\"enterUsername\",\"action\":\"type\",\"elementRef\":\"E1\",\"parameterName\":\"username\",\"description\":\"Type the username\"},{\"name\":\"enterPassword\",\"action\":\"type\",\"elementRef\":\"E2\",\"parameterName\":\"password\",\"description\":\"Type the password\"},{\"name\":\"clickLogIn\",\"action\":\"click\",\"elementRef\":\"E3\",\"parameterName\":null,\"description\":\"Submit the form\"},{\"name\":\"getErrorMessage\",\"action\":\"get-text\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Read the error\"},{\"name\":\"isErrorDisplayed\",\"action\":\"is-displayed\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Error visible?\"}],\"stepDefinitions\":[{\"keyword\":\"Given\",\"pattern\":\"the user is on the login page\",\"methodName\":\"theUserIsOnTheLoginPage\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters username {string}\",\"methodName\":\"theUserEntersUsername\",\"pageMethod\":\"enterUsername\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters password {string}\",\"methodName\":\"theUserEntersPassword\",\"pageMethod\":\"enterPassword\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user clicks log in\",\"methodName\":\"theUserClicksLogIn\",\"pageMethod\":\"clickLogIn\",\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is {string}\",\"methodName\":\"theErrorMessageIs\",\"pageMethod\":\"getErrorMessage\",\"argIndex\":null,\"assertion\":{\"kind\":\"equals\",\"expectedArgIndex\":0},\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is shown\",\"methodName\":\"theErrorMessageIsShown\",\"pageMethod\":\"isErrorDisplayed\",\"argIndex\":null,\"assertion\":{\"kind\":\"is-true\",\"expectedArgIndex\":null},\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user fills the login form\",\"methodName\":\"theUserFillsTheLoginForm\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":{\"mappings\":[{\"column\":\"username\",\"pageMethod\":\"enterUsername\"},{\"column\":\"password\",\"pageMethod\":\"enterPassword\"}]}}],\"assumptions\":[\"Passwords are not provided; Examples use TODO.\"],\"clarifications\":[\"What is the login page URL?\"]}};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.plan.pageMethods[1].elementRef = 'E9';",
+                  "b.plan.scenarios[1].steps.push({ keyword: 'Then', text: 'nobody defined this', dataTable: null });",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error code GEN_PLAN_INCONSISTENT', () => pm.expect(pm.response.json().error.code).to.eql('GEN_PLAN_INCONSISTENT'));",
+                  "  const d = pm.response.json().error.details.map(x => x.path + ': ' + x.message).join(' | ');",
+                  "  pm.test('unknown element named', () => pm.expect(d).to.include('unknown element E9'));",
+                  "  pm.test('unmatched step named', () => pm.expect(d).to.include('no step definition matches'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/render",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "render"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "3.9 Ambiguous step definitions -> 422",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"plan\":{\"featureName\":\"User login\",\"featureDescription\":\"As a registered user I want to log in\",\"featureTags\":[\"@login\"],\"background\":[{\"keyword\":\"Given\",\"text\":\"the user is on the login page\",\"dataTable\":null}],\"scenarios\":[{\"name\":\"Login attempts\",\"tags\":[\"@smoke\"],\"kind\":\"outline\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user enters username \\\"<username>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user enters password \\\"<password>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user clicks log in\",\"dataTable\":null},{\"keyword\":\"Then\",\"text\":\"the error message is \\\"<message>\\\"\",\"dataTable\":null}],\"examples\":{\"headers\":[\"username\",\"password\",\"message\"],\"rows\":[[\"alice\",\"TODO\",\"Invalid credentials\"],[\"bob|x\",\"TODO\",\"Say \\\"hi\\\" \\\\ there\"]]}},{\"name\":\"Fill the form from a table\",\"tags\":[],\"kind\":\"scenario\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user fills the login form\",\"dataTable\":[[\"username\",\"password\"],[\"carol\",\"TODO\"]]},{\"keyword\":\"Then\",\"text\":\"the error message is shown\",\"dataTable\":null}],\"examples\":null}],\"pageClassName\":\"LoginPage\",\"pageMethods\":[{\"name\":\"open\",\"action\":\"navigate\",\"elementRef\":null,\"parameterName\":\"url\",\"description\":\"Open the login page\"},{\"name\":\"enterUsername\",\"action\":\"type\",\"elementRef\":\"E1\",\"parameterName\":\"username\",\"description\":\"Type the username\"},{\"name\":\"enterPassword\",\"action\":\"type\",\"elementRef\":\"E2\",\"parameterName\":\"password\",\"description\":\"Type the password\"},{\"name\":\"clickLogIn\",\"action\":\"click\",\"elementRef\":\"E3\",\"parameterName\":null,\"description\":\"Submit the form\"},{\"name\":\"getErrorMessage\",\"action\":\"get-text\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Read the error\"},{\"name\":\"isErrorDisplayed\",\"action\":\"is-displayed\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Error visible?\"}],\"stepDefinitions\":[{\"keyword\":\"Given\",\"pattern\":\"the user is on the login page\",\"methodName\":\"theUserIsOnTheLoginPage\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters username {string}\",\"methodName\":\"theUserEntersUsername\",\"pageMethod\":\"enterUsername\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters password {string}\",\"methodName\":\"theUserEntersPassword\",\"pageMethod\":\"enterPassword\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user clicks log in\",\"methodName\":\"theUserClicksLogIn\",\"pageMethod\":\"clickLogIn\",\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is {string}\",\"methodName\":\"theErrorMessageIs\",\"pageMethod\":\"getErrorMessage\",\"argIndex\":null,\"assertion\":{\"kind\":\"equals\",\"expectedArgIndex\":0},\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is shown\",\"methodName\":\"theErrorMessageIsShown\",\"pageMethod\":\"isErrorDisplayed\",\"argIndex\":null,\"assertion\":{\"kind\":\"is-true\",\"expectedArgIndex\":null},\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user fills the login form\",\"methodName\":\"theUserFillsTheLoginForm\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":{\"mappings\":[{\"column\":\"username\",\"pageMethod\":\"enterUsername\"},{\"column\":\"password\",\"pageMethod\":\"enterPassword\"}]}}],\"assumptions\":[\"Passwords are not provided; Examples use TODO.\"],\"clarifications\":[\"What is the login page URL?\"]}};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.plan.stepDefinitions.push({ ...b.plan.stepDefinitions[3], methodName: 'dup', pattern: 'the user clicks {word} in' });",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('ambiguous', () => pm.expect(JSON.stringify(pm.response.json().error.details)).to.include('ambiguous'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/render",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "render"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "3.10 Unsafe package name -> 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"plan\":{\"featureName\":\"User login\",\"featureDescription\":\"As a registered user I want to log in\",\"featureTags\":[\"@login\"],\"background\":[{\"keyword\":\"Given\",\"text\":\"the user is on the login page\",\"dataTable\":null}],\"scenarios\":[{\"name\":\"Login attempts\",\"tags\":[\"@smoke\"],\"kind\":\"outline\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user enters username \\\"<username>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user enters password \\\"<password>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user clicks log in\",\"dataTable\":null},{\"keyword\":\"Then\",\"text\":\"the error message is \\\"<message>\\\"\",\"dataTable\":null}],\"examples\":{\"headers\":[\"username\",\"password\",\"message\"],\"rows\":[[\"alice\",\"TODO\",\"Invalid credentials\"],[\"bob|x\",\"TODO\",\"Say \\\"hi\\\" \\\\ there\"]]}},{\"name\":\"Fill the form from a table\",\"tags\":[],\"kind\":\"scenario\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user fills the login form\",\"dataTable\":[[\"username\",\"password\"],[\"carol\",\"TODO\"]]},{\"keyword\":\"Then\",\"text\":\"the error message is shown\",\"dataTable\":null}],\"examples\":null}],\"pageClassName\":\"LoginPage\",\"pageMethods\":[{\"name\":\"open\",\"action\":\"navigate\",\"elementRef\":null,\"parameterName\":\"url\",\"description\":\"Open the login page\"},{\"name\":\"enterUsername\",\"action\":\"type\",\"elementRef\":\"E1\",\"parameterName\":\"username\",\"description\":\"Type the username\"},{\"name\":\"enterPassword\",\"action\":\"type\",\"elementRef\":\"E2\",\"parameterName\":\"password\",\"description\":\"Type the password\"},{\"name\":\"clickLogIn\",\"action\":\"click\",\"elementRef\":\"E3\",\"parameterName\":null,\"description\":\"Submit the form\"},{\"name\":\"getErrorMessage\",\"action\":\"get-text\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Read the error\"},{\"name\":\"isErrorDisplayed\",\"action\":\"is-displayed\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Error visible?\"}],\"stepDefinitions\":[{\"keyword\":\"Given\",\"pattern\":\"the user is on the login page\",\"methodName\":\"theUserIsOnTheLoginPage\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters username {string}\",\"methodName\":\"theUserEntersUsername\",\"pageMethod\":\"enterUsername\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters password {string}\",\"methodName\":\"theUserEntersPassword\",\"pageMethod\":\"enterPassword\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user clicks log in\",\"methodName\":\"theUserClicksLogIn\",\"pageMethod\":\"clickLogIn\",\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is {string}\",\"methodName\":\"theErrorMessageIs\",\"pageMethod\":\"getErrorMessage\",\"argIndex\":null,\"assertion\":{\"kind\":\"equals\",\"expectedArgIndex\":0},\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is shown\",\"methodName\":\"theErrorMessageIsShown\",\"pageMethod\":\"isErrorDisplayed\",\"argIndex\":null,\"assertion\":{\"kind\":\"is-true\",\"expectedArgIndex\":null},\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user fills the login form\",\"methodName\":\"theUserFillsTheLoginForm\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":{\"mappings\":[{\"column\":\"username\",\"pageMethod\":\"enterUsername\"},{\"column\":\"password\",\"pageMethod\":\"enterPassword\"}]}}],\"assumptions\":[\"Passwords are not provided; Examples use TODO.\"],\"clarifications\":[\"What is the login page URL?\"]}};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.conventions = { pagesPackage: 'com.example;import evil' };",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/render",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "render"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "3.11 Element not in the inspection -> 404",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"plan\":{\"featureName\":\"User login\",\"featureDescription\":\"As a registered user I want to log in\",\"featureTags\":[\"@login\"],\"background\":[{\"keyword\":\"Given\",\"text\":\"the user is on the login page\",\"dataTable\":null}],\"scenarios\":[{\"name\":\"Login attempts\",\"tags\":[\"@smoke\"],\"kind\":\"outline\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user enters username \\\"<username>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user enters password \\\"<password>\\\"\",\"dataTable\":null},{\"keyword\":\"And\",\"text\":\"the user clicks log in\",\"dataTable\":null},{\"keyword\":\"Then\",\"text\":\"the error message is \\\"<message>\\\"\",\"dataTable\":null}],\"examples\":{\"headers\":[\"username\",\"password\",\"message\"],\"rows\":[[\"alice\",\"TODO\",\"Invalid credentials\"],[\"bob|x\",\"TODO\",\"Say \\\"hi\\\" \\\\ there\"]]}},{\"name\":\"Fill the form from a table\",\"tags\":[],\"kind\":\"scenario\",\"steps\":[{\"keyword\":\"When\",\"text\":\"the user fills the login form\",\"dataTable\":[[\"username\",\"password\"],[\"carol\",\"TODO\"]]},{\"keyword\":\"Then\",\"text\":\"the error message is shown\",\"dataTable\":null}],\"examples\":null}],\"pageClassName\":\"LoginPage\",\"pageMethods\":[{\"name\":\"open\",\"action\":\"navigate\",\"elementRef\":null,\"parameterName\":\"url\",\"description\":\"Open the login page\"},{\"name\":\"enterUsername\",\"action\":\"type\",\"elementRef\":\"E1\",\"parameterName\":\"username\",\"description\":\"Type the username\"},{\"name\":\"enterPassword\",\"action\":\"type\",\"elementRef\":\"E2\",\"parameterName\":\"password\",\"description\":\"Type the password\"},{\"name\":\"clickLogIn\",\"action\":\"click\",\"elementRef\":\"E3\",\"parameterName\":null,\"description\":\"Submit the form\"},{\"name\":\"getErrorMessage\",\"action\":\"get-text\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Read the error\"},{\"name\":\"isErrorDisplayed\",\"action\":\"is-displayed\",\"elementRef\":\"E4\",\"parameterName\":null,\"description\":\"Error visible?\"}],\"stepDefinitions\":[{\"keyword\":\"Given\",\"pattern\":\"the user is on the login page\",\"methodName\":\"theUserIsOnTheLoginPage\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters username {string}\",\"methodName\":\"theUserEntersUsername\",\"pageMethod\":\"enterUsername\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user enters password {string}\",\"methodName\":\"theUserEntersPassword\",\"pageMethod\":\"enterPassword\",\"argIndex\":0,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user clicks log in\",\"methodName\":\"theUserClicksLogIn\",\"pageMethod\":\"clickLogIn\",\"argIndex\":null,\"assertion\":null,\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is {string}\",\"methodName\":\"theErrorMessageIs\",\"pageMethod\":\"getErrorMessage\",\"argIndex\":null,\"assertion\":{\"kind\":\"equals\",\"expectedArgIndex\":0},\"dataTable\":null},{\"keyword\":\"Then\",\"pattern\":\"the error message is shown\",\"methodName\":\"theErrorMessageIsShown\",\"pageMethod\":\"isErrorDisplayed\",\"argIndex\":null,\"assertion\":{\"kind\":\"is-true\",\"expectedArgIndex\":null},\"dataTable\":null},{\"keyword\":\"When\",\"pattern\":\"the user fills the login form\",\"methodName\":\"theUserFillsTheLoginForm\",\"pageMethod\":null,\"argIndex\":null,\"assertion\":null,\"dataTable\":{\"mappings\":[{\"column\":\"username\",\"pageMethod\":\"enterUsername\"},{\"column\":\"password\",\"pageMethod\":\"enterPassword\"}]}}],\"assumptions\":[\"Passwords are not provided; Examples use TODO.\"],\"clarifications\":[\"What is the login page URL?\"]}};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.elements[0].elementId = '00000000-0000-4000-8000-000000000000';",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "  pm.test('error code INSPECT_ELEMENT_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('INSPECT_ELEMENT_NOT_FOUND'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/render",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "render"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Preview + plan with the mock provider",
+      "item": [
+        {
+          "name": "4.1 Use mock provider (mock-ok), consent on",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.sendRequest({ url: pm.variables.get('baseUrl') + '/settings', method: 'GET', header: { authorization: 'Bearer ' + pm.variables.get('token') } }, (err, res) => {",
+                  "  if (err) { console.error(err); return; }",
+                  "  const r = res.json();",
+                  "  const s = r.settings;",
+                  "  s.llm.primaryProvider = 'mock';",
+                  "  s.llm.secondaryProvider = null;",
+                  "  s.llm.models.mock = 'mock-ok';",
+                  "  s.privacy.requireConsentBeforeAiTransmission = true;",
+                  "  pm.variables.set('dynamicBody', JSON.stringify(s));",
+                  "  pm.request.headers.upsert({ key: 'If-Match', value: '\"' + r.revision + '\"' });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "4.2 Preview (nothing sent): payload has elements + existing steps",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"instruction\":\"Generate a login Scenario Outline with valid and invalid users and check the error message\"};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.existing = { files: [{ name: 'CommonSteps.java', content: \"package com.example.steps;\\n\\nimport io.cucumber.java.en.Given;\\n\\npublic class CommonSteps {\\n    @Given(\\\"the user is on the login page\\\")\\n    public void onLoginPage() {\\n    }\\n\\n    /* @When(\\\"commented out\\\")\\n    public void ignored() {} */\\n\\n    @Then(\\\"^the page title is \\\\\\\"([^\\\\\\\"]*)\\\\\\\"$\\\")\\n    public void titleIs(String title) {\\n    }\\n}\" }] };",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  const b = pm.response.json();",
+                  "  pm.test('elements E1-E4 sent', () => pm.expect(b.elements.map(e => e.ref)).to.eql(['E1','E2','E3','E4']));",
+                  "  pm.test('existing step patterns summarised, not raw code', () => { pm.expect(b.payload.user).to.include('the user is on the login page'); pm.expect(b.payload.user).to.not.include('public void onLoginPage'); });",
+                  "  pm.collectionVariables.set('consent', JSON.stringify(b.consentTemplate));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/preview",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "preview"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "4.3 Plan without consent -> 403",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"instruction\":\"Generate a login Scenario Outline with valid and invalid users and check the error message\"};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 403', () => pm.response.to.have.status(403));",
+                  "  pm.test('error code LLM_CONSENT_REQUIRED', () => pm.expect(pm.response.json().error.code).to.eql('LLM_CONSENT_REQUIRED'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/plan",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "plan"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "4.4 Plan with consent -> plan + rendered files",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"instruction\":\"Generate a login Scenario Outline with valid and invalid users and check the error message\"};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.consent = JSON.parse(pm.variables.get('consent'));",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  const b = pm.response.json();",
+                  "  pm.test('served by mock', () => pm.expect(b.servedBy.provider).to.eql('mock'));",
+                  "  pm.test('3 files rendered', () => pm.expect(b.result.files.length).to.eql(3));",
+                  "  pm.test('plan returned for editing', () => pm.expect(b.plan.pageClassName).to.eql('MockPage'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/plan",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "plan"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "4.5 Switch to mock-unknown-element",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.sendRequest({ url: pm.variables.get('baseUrl') + '/settings', method: 'GET', header: { authorization: 'Bearer ' + pm.variables.get('token') } }, (err, res) => {",
+                  "  if (err) { console.error(err); return; }",
+                  "  const r = res.json();",
+                  "  const s = r.settings;",
+                  "  s.llm.models.mock = 'mock-unknown-element';",
+                  "  pm.variables.set('dynamicBody', JSON.stringify(s));",
+                  "  pm.request.headers.upsert({ key: 'If-Match', value: '\"' + r.revision + '\"' });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "4.6 Model invents an element -> 502 GEN_INVALID_OUTPUT",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"instruction\":\"Generate a login Scenario Outline with valid and invalid users and check the error message\"};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "b.consent = { acknowledged: true, destinations: [{ provider: 'mock', model: 'mock-unknown-element' }] };",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 502', () => pm.response.to.have.status(502));",
+                  "  pm.test('error code GEN_INVALID_OUTPUT', () => pm.expect(pm.response.json().error.code).to.eql('GEN_INVALID_OUTPUT'));",
+                  "  pm.test('names the invented ref', () => pm.expect(JSON.stringify(pm.response.json().error.details)).to.include('E99'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/plan",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "plan"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Instruction with a secret",
+      "item": [
+        {
+          "name": "5.1 Secret in instruction -> 422 (nothing sent)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = {\"inspectionId\":\"{{inspectionId}}\",\"elements\":[{\"elementId\":\"{{e1}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"username\"}},{\"elementId\":\"{{e2}}\",\"locator\":{\"strategy\":\"id\",\"expression\":\"password\"}},{\"elementId\":\"{{e3}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"[data-testid=\\\"login-submit\\\"]\"}},{\"elementId\":\"{{e4}}\",\"locator\":{\"strategy\":\"css\",\"expression\":\"div.error[role=\\\"alert\\\"]\"}}],\"instruction\":\"Generate a login Scenario Outline with valid and invalid users and check the error message\"};",
+                  "const fill = (v) => typeof v === 'string' ? pm.variables.replaceIn(v) : v;",
+                  "b.inspectionId = fill(b.inspectionId);",
+                  "b.elements = b.elements.map((e) => ({ ...e, elementId: fill(e.elementId) }));",
+                  "const fake = ['gh', 'p_'].join('') + 'x0'.repeat(18);",
+                  "b.instruction = 'Log in with token ' + fake;",
+                  "pm.variables.set('dynamicBody', JSON.stringify(b));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error code SECURITY_SECRET_DETECTED', () => pm.expect(pm.response.json().error.code).to.eql('SECURITY_SECRET_DETECTED'));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/codegen/preview",
+              "host": ["{{baseUrl}}"],
+              "path": ["codegen", "preview"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Restore safe settings",
+      "item": [
+        {
+          "name": "6.1 No provider, consent on",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.sendRequest({ url: pm.variables.get('baseUrl') + '/settings', method: 'GET', header: { authorization: 'Bearer ' + pm.variables.get('token') } }, (err, res) => {",
+                  "  if (err) { console.error(err); return; }",
+                  "  const r = res.json();",
+                  "  const s = r.settings;",
+                  "  s.llm.primaryProvider = null;",
+                  "  s.llm.secondaryProvider = null;",
+                  "  s.llm.models = { openai: null, claude: null, groq: null, mock: null };",
+                  "  s.privacy.requireConsentBeforeAiTransmission = true;",
+                  "  pm.variables.set('dynamicBody', JSON.stringify(s));",
+                  "  pm.request.headers.upsert({ key: 'If-Match', value: '\"' + r.revision + '\"' });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{dynamicBody}}"
+            }
+          }
+        },
+        {
+          "name": "6.2 Delete inspection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  pm.test('status is 204', () => pm.response.to.have.status(204));",
+                  "} catch (e) {",
+                  "  pm.test('response had the expected shape', () => pm.expect.fail(String(e.message) + ' (HTTP ' + pm.response.code + ')'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/inspections/{{inspectionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["inspections", "{{inspectionId}}"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

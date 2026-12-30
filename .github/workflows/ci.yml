@@ -36,3 +36,26 @@ jobs:
           name: extension-dist
           path: apps/extension/dist
           retention-days: 7
+
+  # Phase 4: generated Selenium Java / Cucumber code must compile against the sample project.
+  java-compile:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: docs/fixtures/sample-selenium-cucumber/pom.xml
+      - run: npm ci --ignore-scripts
+      - run: npm run build:shared
+      - run: npm run test:java -w @ai-locator/companion
